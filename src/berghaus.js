@@ -1,5 +1,6 @@
 import {geoProjectionMutator as projectionMutator, geoAzimuthalEquidistantRaw as azimuthalEquidistantRaw} from "d3-geo";
 import {abs, acos, asin, atan, atan2, cos, degrees, halfPi, pi, radians, round, sin, sqrt, tan} from "./math.js";
+import sphereStream from "./sphereStream.js";
 
 export function berghausRaw(lobes) {
   var k = 2 * pi / lobes;
@@ -39,7 +40,6 @@ export default function() {
   var lobes = 5,
       m = projectionMutator(berghausRaw),
       p = m(lobes),
-      projectionStream = p.stream,
       epsilon = 1e-2,
       cr = -cos(epsilon * radians),
       sr = sin(epsilon * radians);
@@ -48,27 +48,20 @@ export default function() {
     return arguments.length ? m(lobes = +_) : lobes;
   };
 
-  p.stream = function(stream) {
-    var rotate = p.rotate(),
-        rotateStream = projectionStream(stream),
-        sphereStream = (p.rotate([0, 0]), projectionStream(stream));
-    p.rotate(rotate);
-    rotateStream.sphere = function() {
-      sphereStream.polygonStart(), sphereStream.lineStart();
-      for (var i = 0, delta = 360 / lobes, delta0 = 2 * pi / lobes, phi = 90 - 180 / lobes, phi0 = halfPi; i < lobes; ++i, phi -= delta, phi0 -= delta0) {
-        sphereStream.point(atan2(sr * cos(phi0), cr) * degrees, asin(sr * sin(phi0)) * degrees);
-        if (phi < -90) {
-          sphereStream.point(-90, -180 - phi - epsilon);
-          sphereStream.point(-90, -180 - phi + epsilon);
-        } else {
-          sphereStream.point(90, phi + epsilon);
-          sphereStream.point(90, phi - epsilon);
-        }
+  sphereStream(p, function(stream) {
+    stream.polygonStart(), stream.lineStart();
+    for (var i = 0, delta = 360 / lobes, delta0 = 2 * pi / lobes, phi = 90 - 180 / lobes, phi0 = halfPi; i < lobes; ++i, phi -= delta, phi0 -= delta0) {
+      stream.point(atan2(sr * cos(phi0), cr) * degrees, asin(sr * sin(phi0)) * degrees);
+      if (phi < -90) {
+        stream.point(-90, -180 - phi - epsilon);
+        stream.point(-90, -180 - phi + epsilon);
+      } else {
+        stream.point(90, phi + epsilon);
+        stream.point(90, phi - epsilon);
       }
-      sphereStream.lineEnd(), sphereStream.polygonEnd();
-    };
-    return rotateStream;
-  };
+    }
+    stream.lineEnd(), stream.polygonEnd();
+  });
 
   return p
       .scale(87.8076)

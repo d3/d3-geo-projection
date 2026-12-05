@@ -1,5 +1,6 @@
 import {geoProjectionMutator as projectionMutator} from "d3-geo";
 import {abs, atan2, cos, degrees, epsilon, radians, sin, tan} from "./math.js";
+import sphereStream from "./sphereStream.js";
 
 export function armadilloRaw(phi0) {
   var sinPhi0 = sin(phi0),
@@ -50,8 +51,7 @@ export default function() {
       sPhi0 = phi0 >= 0 ? 1 : -1,
       tanPhi0 = tan(sPhi0 * phi0),
       m = projectionMutator(armadilloRaw),
-      p = m(phi0),
-      stream_ = p.stream;
+      p = m(phi0);
 
   p.parallel = function(_) {
     if (!arguments.length) return phi0 * degrees;
@@ -59,23 +59,16 @@ export default function() {
     return m(phi0);
   };
 
-  p.stream = function(stream) {
-    var rotate = p.rotate(),
-        rotateStream = stream_(stream),
-        sphereStream = (p.rotate([0, 0]), stream_(stream)),
-        precision = p.precision();
-    p.rotate(rotate);
-    rotateStream.sphere = function() {
-      sphereStream.polygonStart(), sphereStream.lineStart();
-      for (var lambda = sPhi0 * -180; sPhi0 * lambda < 180; lambda += sPhi0 * 90)
-        sphereStream.point(lambda, sPhi0 * 90);
-      if (phi0) while (sPhi0 * (lambda -= 3 * sPhi0 * precision) >= -180) {
-        sphereStream.point(lambda, sPhi0 * -atan2(cos(lambda * radians / 2), tanPhi0) * degrees);
-      }
-      sphereStream.lineEnd(), sphereStream.polygonEnd();
-    };
-    return rotateStream;
-  };
+  sphereStream(p, function(stream) {
+    var precision = p.precision();
+    stream.polygonStart(), stream.lineStart();
+    for (var lambda = sPhi0 * -180; sPhi0 * lambda < 180; lambda += sPhi0 * 90)
+      stream.point(lambda, sPhi0 * 90);
+    if (phi0) while (sPhi0 * (lambda -= 3 * sPhi0 * precision) >= -180) {
+      stream.point(lambda, sPhi0 * -atan2(cos(lambda * radians / 2), tanPhi0) * degrees);
+    }
+    stream.lineEnd(), stream.polygonEnd();
+  });
 
   return p
       .scale(218.695)

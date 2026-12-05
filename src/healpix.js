@@ -3,6 +3,7 @@ import {geoStream, geoProjectionMutator as projectionMutator} from "d3-geo";
 import {collignonRaw} from "./collignon.js";
 import {cylindricalEqualAreaRaw} from "./cylindricalEqualArea.js";
 import {abs, asin, degrees, epsilon, floor, max, min, pi, radians, sqrtPi, tau} from "./math.js";
+import sphereStream from "./sphereStream.js";
 
 var K = 3,
     healpixParallel = asin(1 - 1 / K) * degrees,
@@ -78,21 +79,13 @@ function sphere(step) {
 export default function() {
   var H = 4,
       m = projectionMutator(healpixRaw),
-      p = m(H),
-      stream_ = p.stream;
+      p = m(H);
 
   p.lobes = function(_) {
     return arguments.length ? m(H = +_) : H;
   };
 
-  p.stream = function(stream) {
-    var rotate = p.rotate(),
-        rotateStream = stream_(stream),
-        sphereStream = (p.rotate([0, 0]), stream_(stream));
-    p.rotate(rotate);
-    rotateStream.sphere = function() { geoStream(sphere(180 / H), sphereStream); };
-    return rotateStream;
-  };
+  sphereStream(p, function(stream) { geoStream(sphere(180 / H), stream); });
 
   return p
       .scale(239.75);

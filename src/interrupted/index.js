@@ -1,6 +1,7 @@
 import {merge} from "d3-array";
 import {geoStream, geoProjection as projection} from "d3-geo";
 import {abs, degrees, epsilon, radians} from "../math.js";
+import sphereStream from "../sphereStream.js";
 
 function pointEqual(a, b) {
   return abs(a[0] - b[0]) < epsilon && abs(a[1] - b[1]) < epsilon;
@@ -91,18 +92,10 @@ export default function(project, lobes, inverse) {
     };
   }
 
-  var p = projection(forward),
-      stream_ = p.stream;
+  var p = projection(forward);
 
-  p.stream = function(stream) {
-    var rotate = p.rotate(),
-        rotateStream = stream_(stream),
-        sphereStream = (p.rotate([0, 0]), stream_(stream));
-    p.rotate(rotate);
-    rotateStream.sphere = function() { geoStream(sphere, sphereStream); };
-    return rotateStream;
-  };
-  
+  sphereStream(p, function(stream) { geoStream(sphere, stream); });
+
   p.lobes = function(_) {
     if (!arguments.length) return lobes.map(function(lobe) {
       return lobe.map(function(l) {

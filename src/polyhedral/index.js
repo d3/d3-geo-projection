@@ -1,5 +1,6 @@
 import {geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
 import {abs, degrees, epsilon, radians} from "../math.js";
+import sphereStream from "../sphereStream.js";
 import {default as matrix, multiply, inverse} from "./matrix.js";
 
 // Creates a polyhedral projection.
@@ -84,23 +85,15 @@ export default function(root, face) {
     return face(coordinates[0] * radians, coordinates[1] * radians);
   }
 
-  var proj = projection(forward),
-      stream_ = proj.stream;
+  var proj = projection(forward);
 
-  proj.stream = function(stream) {
-    var rotate = proj.rotate(),
-        rotateStream = stream_(stream),
-        sphereStream = (proj.rotate([0, 0]), stream_(stream));
-    proj.rotate(rotate);
-    rotateStream.sphere = function() {
-      sphereStream.polygonStart();
-      sphereStream.lineStart();
-      outline(sphereStream, root);
-      sphereStream.lineEnd();
-      sphereStream.polygonEnd();
-    };
-    return rotateStream;
-  };
+  sphereStream(proj, function(stream) {
+    stream.polygonStart();
+    stream.lineStart();
+    outline(stream, root);
+    stream.lineEnd();
+    stream.polygonEnd();
+  });
 
   return proj.angle(-30);
 }
