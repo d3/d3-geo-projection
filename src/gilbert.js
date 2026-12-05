@@ -14,6 +14,8 @@ export default function(projectionType) {
   var projection = projectionType(),
       equirectangular = geoEquirectangular().scale(degrees).precision(0).clipAngle(null).translate([0, 0]); // antimeridian cutting
 
+  var cache0, cache1;
+
   function gilbert(point) {
     return projection(gilbertForward(point));
   }
@@ -23,7 +25,9 @@ export default function(projectionType) {
   };
 
   gilbert.stream = function(stream) {
-    var s1 = projection.stream(stream), s0 = equirectangular.stream({
+    var s1 = projection.stream(stream), s0;
+    if (s1 === cache1) return cache0; // neither projection has changed
+    s0 = equirectangular.stream({
       point: function(lambda, phi) { s1.point(lambda / 2, asin(tan(-phi / 2 * radians)) * degrees); },
       lineStart: function() { s1.lineStart(); },
       lineEnd: function() { s1.lineEnd(); },
@@ -31,7 +35,7 @@ export default function(projectionType) {
       polygonEnd: function() { s1.polygonEnd(); }
     });
     s0.sphere = s1.sphere;
-    return s0;
+    return cache1 = s1, cache0 = s0;
   };
 
   function property(name) {
@@ -41,7 +45,7 @@ export default function(projectionType) {
   }
 
   gilbert.rotate = function(_) {
-    return arguments.length ? (equirectangular.rotate(_), gilbert) : equirectangular.rotate();
+    return arguments.length ? (equirectangular.rotate(_), cache1 = null, gilbert) : equirectangular.rotate();
   };
 
   gilbert.center = function(_) {
