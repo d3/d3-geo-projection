@@ -9,6 +9,20 @@ function nonempty(coordinates) {
   return coordinates.length > 0;
 }
 
+function empty(coordinates) {
+  return !coordinates.length;
+}
+
+// Whether a ring turns clockwise around the centre of the map, [0, 0]. The sum of the angles is a
+// multiple of 2π: −2π for the frame of the map, clockwise, and 0 for a ring of zero area.
+function clockwise(ring) {
+  for (var sum = 0, i = 0, n = ring.length, p = ring[n - 1], q; i < n; ++i, p = q) {
+    q = ring[i];
+    sum += Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]);
+  }
+  return sum < -Math.PI;
+}
+
 function quantize(x) {
   return Math.floor(x * epsilonInverse) / epsilonInverse;
 }
@@ -30,8 +44,10 @@ function clampPoints(points) {
   return points.map(clampPoint);
 }
 
-// For each ring, detect where it crosses the antimeridian or pole.
+// For each ring, detect where it crosses the antimeridian or pole. Returns true if a ring runs
+// only along the antimeridian and the poles, clockwise around the map: it covers the sphere.
 function extractFragments(rings, polygon, fragments) {
+  var sphere = false;
   for (var j = 0, m = rings.length; j < m; ++j) {
     var ring = rings[j].slice();
 
@@ -75,7 +91,10 @@ function extractFragments(rings, polygon, fragments) {
 
         // If the remainder of the ring is an antimeridian fragment,
         // move on to the next ring.
-        if (k >= n) break;
+        if (k >= n) {
+          if (!i && clockwise(ring)) sphere = true;
+          break;
+        }
 
         // Otherwise, add the remaining ring fragment and continue.
         fragments.push({index: -1, polygon: polygon, ring: ring = ring.slice(k - 1)});
@@ -85,6 +104,7 @@ function extractFragments(rings, polygon, fragments) {
       }
     }
   }
+  return sphere;
 }
 
 // Now stitch the fragments back together into rings.
@@ -181,18 +201,17 @@ function stitchGeometry(input) {
     case "MultiPoint": case "LineString": output = {type: input.type, coordinates: clampPoints(input.coordinates)}; break;
     case "MultiLineString": output = {type: "MultiLineString", coordinates: input.coordinates.map(clampPoints)}; break;
     case "Polygon": {
-      var polygon = [];
-      extractFragments(input.coordinates, polygon, fragments = []);
+      var polygon = [], sphere = extractFragments(input.coordinates, polygon, fragments = []);
       stitchFragments(fragments);
-      output = {type: "Polygon", coordinates: polygon};
+      output = sphere && empty(polygon) ? {type: "Sphere"} : {type: "Polygon", coordinates: polygon};
       break;
     }
     case "MultiPolygon": {
       fragments = [], i = -1, n = input.coordinates.length;
-      var polygons = new Array(n);
-      while (++i < n) extractFragments(input.coordinates[i], polygons[i] = [], fragments);
+      var polygons = new Array(n), spheres = [];
+      while (++i < n) if (extractFragments(input.coordinates[i], polygons[i] = [], fragments)) spheres.push(polygons[i]);
       stitchFragments(fragments);
-      output = {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
+      output = spheres.some(empty) ? {type: "Sphere"} : {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
       break;
     }
     default: return input;
