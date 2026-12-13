@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import {it} from "vitest";
 import {geoDistance} from "d3-geo";
-import {geoPolyhedralCollignon} from "d3-geo-projection";
+import {geoPolyhedralButterfly, geoPolyhedralCollignon, geoPolyhedralWaterman} from "d3-geo-projection";
 
 function assertInverse(projection, location, delta = 1e-6) {
   const p = projection.invert(projection(location));
@@ -18,4 +18,13 @@ function assertInverseGrid(projection, step, offset = 0, delta = 1e-6) {
 
 it("inverse Collignon, inside the faces", function () {
   assertInverseGrid(geoPolyhedralCollignon(), 5, 2.5);
+});
+
+it("inverse polyhedrals, on the edges of the faces", function () {
+  [
+    geoPolyhedralButterfly(),
+    geoPolyhedralCollignon(),
+    geoPolyhedralWaterman(),
+    geoPolyhedralWaterman().angle(0)
+  ].forEach((projection) => assertInverseGrid(projection, 5));
 });

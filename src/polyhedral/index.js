@@ -13,6 +13,7 @@ export default function(root, face) {
 
   function recurse(node, parent) {
     node.edges = faceEdges(node.face);
+    node.centroid = faceCentroid(node.face);
     // Find shared edge.
     if (parent.face) {
       var shared = node.shared = sharedEdge(node.face, parent.face),
@@ -57,11 +58,12 @@ export default function(root, face) {
   // Naive inverse!  A faster solution would use bounding boxes, or even a
   // polygonal quadtree.
   if (hasInverse(root)) forward.invert = function(x, y) {
-    var coordinates = faceInvert(root, [x, -y]);
+    var candidates = [],
+        coordinates = faceInvert(root, [x, -y], candidates) || faceInvertNear(candidates);
     return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
   };
 
-  function faceInvert(node, coordinates) {
+  function faceInvert(node, coordinates, candidates) {
     var invert = node.project.invert,
         t = node.transform,
         point = coordinates;
@@ -72,11 +74,24 @@ export default function(root, face) {
         (t[3] * point[0] + t[4] * point[1] + t[5])
       ];
     }
-    if (invert && !isNaN((p = invert(point))[0]) && node === faceDegrees(p)) return p;
+    if (invert && (p = invert(point)) && !isNaN(p[0])) {
+      if (node === faceDegrees(p)) return p;
+      candidates.push([node, p]);
+    }
     var p,
         children = node.children;
     for (var i = 0, n = children && children.length; i < n; ++i) {
-      if (p = faceInvert(children[i], coordinates)) return p;
+      if (p = faceInvert(children[i], coordinates, candidates)) return p;
+    }
+  }
+
+  // A point on the edge of a face can be assigned to a neighboring face by
+  // rounding; accept it if it is in the face once moved slightly towards the
+  // face’s centroid.
+  function faceInvertNear(candidates) {
+    for (var i = 0, n = candidates.length, node, p; i < n; ++i) {
+      node = candidates[i][0], p = candidates[i][1];
+      if (node === faceDegrees(interpolate(p, node.centroid)(epsilon))) return p;
     }
   }
 
@@ -110,16 +125,9 @@ function outline(stream, node, parent) {
       edges = node.edges,
       n = edges.length,
       edge,
-      multiPoint = {type: "MultiPoint", coordinates: node.face},
-      notPoles = node.face.filter(function(d) { return abs(d[1]) !== 90; }),
-      b = bounds({type: "MultiPoint", coordinates: notPoles}),
+      c = node.centroid,
       inside = false,
-      j = -1,
-      dx = b[1][0] - b[0][0];
-  // TODO
-  var c = dx === 180 || dx === 360
-      ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
-      : centroid(multiPoint);
+      j = -1;
   // First find the shared edge…
   if (parent) while (++j < n) {
     if (edges[j] === parent) break;
@@ -138,6 +146,17 @@ function outline(stream, node, parent) {
       if (edge !== parent) outline(stream, edge, node);
     }
   }
+}
+
+// The centroid of a face.
+function faceCentroid(face) {
+  var notPoles = face.filter(function(d) { return abs(d[1]) !== 90; }),
+      b = bounds({type: "MultiPoint", coordinates: notPoles}),
+      dx = b[1][0] - b[0][0];
+  // TODO
+  return dx === 180 || dx === 360
+      ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
+      : centroid({type: "MultiPoint", coordinates: face});
 }
 
 // Tests equality of two spherical points.
