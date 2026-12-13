@@ -16,7 +16,7 @@ export function lagrangeRaw(n) {
 
   forward.invert = function(x, y) {
     var y0 = abs(y);
-    if (abs(y0 - 2) < epsilon) return x ? null : [0, sign(y) * halfPi];
+    if (abs(y0 - 2) < epsilon) return abs(x) < epsilon ? [0, sign(y) * halfPi] : null;
     if (y0 > 2) return null;
 
     x /= 2, y /= 2;
