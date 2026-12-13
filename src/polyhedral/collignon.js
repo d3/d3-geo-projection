@@ -1,6 +1,6 @@
 import {geoCentroid as centroid, geoProjection as projection} from "d3-geo";
 import {collignonRaw} from "../collignon.js";
-import {pi, sqrt} from "../math.js";
+import {abs, epsilon, pi, sqrt, sqrtPi} from "../math.js";
 import polyhedral from "./index.js";
 import octahedron from "./octahedron.js";
 
@@ -11,8 +11,9 @@ function collignonK(a, b) {
   return [p[0] * kx, p[1]];
 }
 
-collignonK.invert = function(x,y) {
-  return collignonRaw.invert(x / kx, y);
+collignonK.invert = function(x, y) {
+  // outside of the projection’s domain (|lambda| > pi)
+  return abs(x /= kx) > 2 * (sqrtPi - y) + epsilon ? [NaN, NaN] : collignonRaw.invert(x, y);
 };
 
 export default function(faceProjection) {

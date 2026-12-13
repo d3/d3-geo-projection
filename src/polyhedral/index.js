@@ -72,7 +72,7 @@ export default function(root, face) {
         (t[3] * point[0] + t[4] * point[1] + t[5])
       ];
     }
-    if (invert && node === faceDegrees(p = invert(point))) return p;
+    if (invert && !isNaN((p = invert(point))[0]) && node === faceDegrees(p)) return p;
     var p,
         children = node.children;
     for (var i = 0, n = children && children.length; i < n; ++i) {
