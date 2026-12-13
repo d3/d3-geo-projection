@@ -12,35 +12,21 @@ export function vanDerGrintenRaw(lambda, phi) {
       sinTheta = abs(phi / halfPi),
       cosTheta = sqrt(chi * (halfPi + abs(phi))) / halfPi;
   if (abs(lambda) < 1e-40 || !chi) return [0, sign(phi) * pi * sinTheta / (1 + cosTheta)];
-  if (abs(lambda) <= pi) {
-    // The same values as below (Snyder 1987, 29-1 and 29-2), rearranged so
-    // that no step subtracts two large terms: close to the origin A, G and P
-    // are all large and the direct formulas lost all the digits.
-    var a = abs(pi / lambda - lambda / pi) / 2,
-        a2 = a * a,
-        g = cosTheta * (1 + cosTheta) / (sinTheta * (cosTheta + chi / halfPi)),
-        p = g * (2 / sinTheta - 1),
-        p2 = p * p,
-        g2 = g * g,
-        k = sqrt(a2 * (p2 - 2 * g + 1) + p2 - g2),
-        xPi = g - p2 < 0
-            ? (p2 - g2) / (p * k - a * (g - p2))
-            : (a * (g - p2) + p * k) / (p2 + a2),
-        yPi = (a2 * (2 * g - 1) + g2) / (p * (a2 + g) + a * k);
-    return [sign(lambda) * pi * xPi, sign(phi) * pi * (yPi < 0 ? 0 : yPi)];
-  }
-  var A = abs(pi / lambda - lambda / pi) / 2,
-      A2 = A * A,
-      G = cosTheta / (sinTheta + cosTheta - 1),
-      P = G * (2 / sinTheta - 1),
-      P2 = P * P,
-      P2_A2 = P2 + A2,
-      G_P2 = G - P2,
-      Q = A2 + G;
-  return [
-    sign(lambda) * pi * (A * G_P2 + sqrt(A2 * G_P2 * G_P2 - P2_A2 * (G * G - P2))) / P2_A2,
-    sign(phi) * pi * (P * Q - A * sqrt((A2 + 1) * P2_A2 - Q * Q)) / P2_A2
-  ];
+  // Snyder (1987), 29-1 and 29-2, rearranged so
+  // that no step subtracts two large terms: close to the origin A, G and P
+  // are all large and the direct formulas lost all the digits.
+  var a = abs(pi / lambda - lambda / pi) / 2,
+      a2 = a * a,
+      g = cosTheta * (1 + cosTheta) / (sinTheta * (cosTheta + chi / halfPi)),
+      p = g * (2 / sinTheta - 1),
+      p2 = p * p,
+      g2 = g * g,
+      k = sqrt(a2 * (p2 - 2 * g + 1) + p2 - g2),
+      xPi = g - p2 < 0
+          ? (p2 - g2) / (p * k - a * (g - p2))
+          : (a * (g - p2) + p * k) / (p2 + a2),
+      yPi = (a2 * (2 * g - 1) + g2) / (p * (a2 + g) + a * k);
+  return [sign(lambda) * pi * xPi, sign(phi) * pi * (yPi < 0 ? 0 : yPi)];
 }
 
 vanDerGrintenRaw.invert = function(x, y) {
