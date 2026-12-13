@@ -1,22 +1,24 @@
 import {geoProjection as projection} from "d3-geo";
-import {abs, acos, asin, atan, cos, halfPi, pi, sign, sin, sqrt, tan} from "./math.js";
+import {abs, acos, atan, cos, halfPi, pi, sign, sin, sqrt} from "./math.js";
 
 export function vanDerGrintenRaw(lambda, phi) {
   // Only exact zeros (up to underflow) take the first two shortcuts: within
   // 1e-6 of the equator or of the central meridian they were up to 1e-6 * R
   // off.
   if (abs(phi) < 1e-40) return [lambda, 0];
-  var sinTheta = abs(phi / halfPi),
-      theta = asin(sinTheta);
-  if (abs(lambda) < 1e-40 || abs(abs(phi) - halfPi) < 1e-10) return [0, sign(phi) * pi * tan(theta / 2)];
-  var cosTheta = cos(theta);
+  // sin θ = |φ| / (π/2); cos θ and 1 − sin θ from the colatitude χ, without asin() of a value
+  // close to 1.
+  var chi = halfPi - abs(phi),
+      sinTheta = abs(phi / halfPi),
+      cosTheta = sqrt(chi * (halfPi + abs(phi))) / halfPi;
+  if (abs(lambda) < 1e-40 || !chi) return [0, sign(phi) * pi * sinTheta / (1 + cosTheta)];
   if (abs(lambda) <= pi) {
     // The same values as below (Snyder 1987, 29-1 and 29-2), rearranged so
     // that no step subtracts two large terms: close to the origin A, G and P
     // are all large and the direct formulas lost all the digits.
     var a = abs(pi / lambda - lambda / pi) / 2,
         a2 = a * a,
-        g = cosTheta * (1 + cosTheta) / (sinTheta * (1 + cosTheta - sinTheta)),
+        g = cosTheta * (1 + cosTheta) / (sinTheta * (cosTheta + chi / halfPi)),
         p = g * (2 / sinTheta - 1),
         p2 = p * p,
         g2 = g * g,
