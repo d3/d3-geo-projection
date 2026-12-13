@@ -16,6 +16,13 @@ const cases = [
   [geoEckert4Raw, -2.6179938779914944, 1.5707945814656445, -1.1054196014084596, 1.3265004281733952, -2.6179938780283305, 1.5707945814761748, 2.1e-10],
   // eckert4: near the poles the Newton iteration stopped early; the inverse used asin() near 1
   [geoEckert4Raw, 1.0471975511965979, -1.5707788735023767, 0.44217712103068809, -1.3265004278162904, 1.0471975511959307, -1.5707788735018999, 2.1e-11],
+  // eckert4: away from the poles the Newton iteration stopped at a step of 1e-6, up to 2e-12 from the root
+  [geoEckert4Raw, 2.9670597283903604, 1.2042771838760873, 1.7789213394141954, 1.2038620427090934, 2.9670597283903604, 1.2042771838760873, 1.0e-13],
+  [geoEckert4Raw, 2.9670597283903604, 1.3962634015954636, 1.5239242561473767, 1.2950661179993328, 2.96705972839036, 1.3962634015954634, 1.0e-13],
+  [geoEckert4Raw, 1.7453292519943295, 0.8203047484373349, 1.2762599553236749, 0.9039988183531129, 1.7453292519943295, 0.8203047484373348, 1.0e-13],
+  // eckert4: on either side of |phi| = 1, where the solver changes variable
+  [geoEckert4Raw, 1.7453292519943295, 1, 1.1799004125717465, 1.060133813306466, 1.7453292519943295, 1, 1.0e-13],
+  [geoEckert4Raw, 1.7453292519943295, 0.9999999999999999, 1.1799004125717465, 1.060133813306466, null, null, null],
   // vanDerGrinten: close to the origin the formulas lost the digits; within 1e-6 of the equator or the central meridian y or the longitude was 0
   [geoVanDerGrintenRaw, 0.000000017453292519943295, 0.000000017453292519943295, 0.000000017453292519943294, 0.000000017453292519943295, 0.000000017453292519943295, 0.000000017453292519943294, 1.0e-13],
   // vanDerGrinten: close to the origin the formulas lost the digits; within 1e-6 of the equator or the central meridian y or the longitude was 0
@@ -58,3 +65,12 @@ for (const [raw, lambda, phi, x, y, lambdaInv, phiInv, tolerance] of cases) {
     });
   }
 }
+
+it("geoEckert4Raw is exact at the poles and on the equator", () => {
+  const cx = 2 / Math.sqrt(Math.PI * (4 + Math.PI)), cy = 2 * Math.sqrt(Math.PI / (4 + Math.PI));
+  assert.deepStrictEqual(geoEckert4Raw(1, Math.PI / 2), [cx, cy]);
+  assert.deepStrictEqual(geoEckert4Raw(1, -Math.PI / 2), [cx, -cy]);
+  assert.deepStrictEqual(geoEckert4Raw(1, 0), [2 * cx, 0]);
+  assert.deepStrictEqual(geoEckert4Raw.invert(cx, cy), [1, Math.PI / 2]);
+  assert.deepStrictEqual(geoEckert4Raw.invert(2 * cx, 0), [1, 0]);
+});

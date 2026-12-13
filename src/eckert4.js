@@ -1,62 +1,41 @@
 import {geoProjection as projection} from "d3-geo";
-import {abs, asin, cos, epsilon, halfPi, pi, sin, sqrt} from "./math.js";
+import {abs, asin, cos, halfPi, pi, sin, sqrt} from "./math.js";
 
-var cx = 2 / sqrt(pi * (4 + pi)),
-    cy = 2 * sqrt(pi / (4 + pi)),
-    cp = 2 + halfPi;
+var cp = 2 + halfPi,
+    cx = 2 / sqrt(pi * (4 + pi)),
+    cy = 2 * sqrt(pi / (4 + pi));
 
-// t - sin(2t) / 2 + 2 * (1 - cos(t)), with theta = pi / 2 - t; the first two
-// terms as (s - sin(s)) / 2 with s = 2t, to keep the digits for small t.
-function polarD(t) {
-  var s = 2 * t, h = sin(t / 2), d;
-  if (abs(s) < 0.25) {
-    var s2 = s * s;
-    d = s * s2 * (1 / 6 - s2 * (1 / 120 - s2 * (1 / 5040 - s2 * (1 / 362880
-        - s2 * (1 / 39916800 - s2 / 6227020800)))));
-  } else {
-    d = s - sin(s);
-  }
-  return d / 2 + 4 * h * h;
-}
-
+// Solves θ + sin θ cos θ + 2 sin θ = cp sin φ by Newton's method; once a step is below 1e-8,
+// the error is below 1e-16. Close to the poles both sides are close to cp, so it solves
+// instead for t = π/2 − |θ| the equation of their differences to cp, which keep their digits:
+// t − sin t cos t + 2 (1 − cos t) = 2 cp sin²(χ/2), with χ = π/2 − |φ|.
 export function eckert4Raw(lambda, phi) {
-  if (abs(phi) > halfPi - 0.1) {
-    // Close to the poles the Newton iteration below converges only linearly.
-    // With theta = pi / 2 - t and chi the colatitude, solve
-    // t - sin(2t) / 2 + 2 * (1 - cos(t)) = 2 * cp * sin(chi / 2)^2.
-    var h = sin((halfPi - abs(phi)) / 2),
-        w = 2 * cp * h * h,
-        t = sqrt(w), // >= the root, as the left side is >= t^2
-        j = 30, st, d, dt;
+  var s, c, d;
+  if (abs(phi) < 1) {
+    var theta = phi * cp / 4, k = cp * sin(phi);
     do {
-      st = sin(t);
-      d = 2 * st * (1 + st);
-      if (!d) break;
-      t -= dt = (polarD(t) - w) / d;
-    } while (abs(dt) > 1e-12 * t && --j > 0);
-    // cos(theta) = sin(t), sin(theta) = cos(t)
-    return [cx * lambda * (1 + sin(t)), (phi < 0 ? -cy : cy) * cos(t)];
+      s = sin(theta), c = cos(theta);
+      theta -= d = (theta + s * (c + 2) - k) / (2 * c * (1 + c));
+    } while (abs(d) > 1e-8);
+    return [cx * lambda * (1 + cos(theta)), cy * sin(theta)];
   }
-  var k = cp * sin(phi);
-  phi /= 2;
-  for (var i = 0, delta = Infinity; i < 10 && abs(delta) > epsilon; i++) {
-    var cosPhi = cos(phi);
-    phi -= delta = (phi + sin(phi) * (cosPhi + 2) - k) / (2 * cosPhi * (1 + cosPhi));
-  }
-  return [
-    cx * lambda * (1 + cos(phi)),
-    cy * sin(phi)
-  ];
+  var h = sin((halfPi - abs(phi)) / 2), w = 2 * cp * h * h, t = sqrt(w); // t ≥ the root
+  if (w) do {
+    s = sin(t), c = cos(t);
+    t -= d = (t - s * c + 2 * s * s / (1 + c) - w) / (2 * s * (1 + s));
+  } while (abs(d) > 1e-8 * t);
+  return [cx * lambda * (1 + sin(t)), (phi < 0 ? -cy : cy) * cos(t)];
 }
 
 eckert4Raw.invert = function(x, y) {
   if (abs(y) > cy / 2 && abs(y) <= cy) {
-    // Close to the poles: theta = pi / 2 - t, and the colatitude chi from
-    // 2 * cp * sin(chi / 2)^2 = t - sin(2t) / 2 + 2 * (1 - cos(t)), instead of
-    // asin() of a value close to 1
+    // Close to the poles: cos t = |y| / cy, then χ from the equation above, instead of
+    // asin() of a value close to 1.
     var t = 2 * asin(sqrt((cy - abs(y)) / (2 * cy))),
-        chi = 2 * asin(sqrt(polarD(t) / (2 * cp)));
-    return [x / (cx * (1 + sin(t))), y < 0 ? chi - halfPi : halfPi - chi];
+        st = sin(t),
+        ct = cos(t),
+        chi = 2 * asin(sqrt((t - st * ct + 2 * st * st / (1 + ct)) / (2 * cp)));
+    return [x / (cx * (1 + st)), y < 0 ? chi - halfPi : halfPi - chi];
   }
   var A = y / cy,
       k = asin(A),
