@@ -8,10 +8,12 @@ import {default as matrix, multiply, inverse} from "./matrix.js";
 //  * face: a function that returns the appropriate node for a given {lambda, phi}
 //    point (radians).
 export default function(root, face) {
+  var nodes = [];
 
   recurse(root, {transform: null});
 
   function recurse(node, parent) {
+    nodes.push(node);
     node.edges = faceEdges(node.face);
     node.centroid = faceCentroid(node.face);
     // Find shared edge.
@@ -55,34 +57,46 @@ export default function(root, face) {
     return point;
   }
 
-  // Naive inverse!  A faster solution would use bounding boxes, or even a
-  // polygonal quadtree.
-  if (hasInverse(root)) forward.invert = function(x, y) {
-    var candidates = [],
-        coordinates = faceInvert(root, [x, -y], candidates) || faceInvertNear(candidates);
-    return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
-  };
+  if (hasInverse(root)) {
+    // The inverse transform and the projected centroid of each face.
+    nodes.forEach(function(node) {
+      var t = node.transform, c = node.project(node.centroid);
+      node.inverse = t && inverse(t);
+      node.center = t ? [t[0] * c[0] + t[1] * c[1] + t[2], t[3] * c[0] + t[4] * c[1] + t[5]] : c;
+    });
 
-  function faceInvert(node, coordinates, candidates) {
-    var invert = node.project.invert,
-        t = node.transform,
-        point = coordinates;
-    if (t) {
-      t = inverse(t);
-      point = [
-        t[0] * point[0] + t[1] * point[1] + t[2],
-        (t[3] * point[0] + t[4] * point[1] + t[5])
-      ];
+    forward.invert = function(x, y) {
+      var candidates = [],
+          coordinates = faceInvert(x, -y, candidates) || faceInvertNear(candidates);
+      return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
+    };
+  }
+
+  // Tries first the face whose projected centroid is nearest, then the face
+  // that contains the inverted point, and so on; then all the other faces.
+  function faceInvert(x, y, candidates) {
+    var tried = new Set(), next = nearest(x, y), node, invert, t, p, f;
+    for (var i = 0, n = nodes.length; next || i < n;) {
+      node = next || nodes[i++], next = null;
+      if (tried.has(node)) continue;
+      tried.add(node);
+      invert = node.project.invert, t = node.inverse;
+      p = invert && invert(t ? [t[0] * x + t[1] * y + t[2], t[3] * x + t[4] * y + t[5]] : [x, y]);
+      if (p && !isNaN(p[0])) {
+        if (node === (f = faceDegrees(p))) return p;
+        candidates.push([node, p]);
+        if (nodes.includes(f)) next = f; // the tree might not hold all the faces
+      }
     }
-    if (invert && (p = invert(point)) && !isNaN(p[0])) {
-      if (node === faceDegrees(p)) return p;
-      candidates.push([node, p]);
+  }
+
+  // The face whose projected centroid is nearest to the point.
+  function nearest(x, y) {
+    for (var i = 0, n = nodes.length, d, d0 = Infinity, c, node; i < n; ++i) {
+      c = nodes[i].center;
+      if ((d = (x - c[0]) * (x - c[0]) + (y - c[1]) * (y - c[1])) < d0) d0 = d, node = nodes[i];
     }
-    var p,
-        children = node.children;
-    for (var i = 0, n = children && children.length; i < n; ++i) {
-      if (p = faceInvert(children[i], coordinates, candidates)) return p;
-    }
+    return node;
   }
 
   // A point on the edge of a face can be assigned to a neighboring face by
