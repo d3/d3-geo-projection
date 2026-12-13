@@ -1,5 +1,5 @@
 import {geoProjection as projection} from "d3-geo";
-import {abs, asin, cos, epsilon, halfPi, pi, sin, sqrt, sqrt2} from "./math.js";
+import {abs, asin, cos, halfPi, pi, sin, sqrt, sqrt2} from "./math.js";
 
 // s - sin(s), accurate also for small |s|, where the subtraction would lose most
 // of the digits.
@@ -35,9 +35,12 @@ export function mollweideBromleyTheta(cp, phi) {
     var theta = (pi - mollweidePolarS(halfPi - abs(phi))) / 2;
     return phi < 0 ? -theta : theta;
   }
+  // Newton's method on 2θ, from 2θ + sin 2θ ≈ 4θ close to the equator; once a step is below 1e-8,
+  // the error is below 1e-16.
   var cpsinPhi = cp * sin(phi), i = 30, delta;
+  phi *= cp / 2;
   do phi -= delta = (phi + sin(phi) - cpsinPhi) / (1 + cos(phi));
-  while (abs(delta) > epsilon && --i > 0);
+  while (abs(delta) > 1e-8 && --i > 0);
   return phi / 2;
 }
 
