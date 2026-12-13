@@ -1,5 +1,5 @@
 import {geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
-import {abs, degrees, epsilon, radians} from "../math.js";
+import {abs, cos, degrees, epsilon, min, pi, radians, sin} from "../math.js";
 import {default as matrix, multiply, inverse} from "./matrix.js";
 
 // Creates a polyhedral projection.
@@ -58,11 +58,14 @@ export default function(root, face) {
   }
 
   if (hasInverse(root)) {
-    // The inverse transform and the projected centroid of each face.
+    // The inverse transform and the projected centroid of each face; the centroid
+    // in cartesian coordinates, and the cosine of the angle to the farthest vertex.
     nodes.forEach(function(node) {
-      var t = node.transform, c = node.project(node.centroid);
+      var t = node.transform, c = node.project(node.centroid), a = cartesian(node.centroid);
       node.inverse = t && inverse(t);
       node.center = t ? [t[0] * c[0] + t[1] * c[1] + t[2], t[3] * c[0] + t[4] * c[1] + t[5]] : c;
+      node.axis = a;
+      node.cosRadius = node.face.reduce(function(m, v) { return min(m, dot(a, cartesian(v))); }, 1);
     });
 
     forward.invert = function(x, y) {
@@ -101,11 +104,14 @@ export default function(root, face) {
 
   // A point on the edge of a face can be assigned to a neighboring face by
   // rounding; accept it if it is in the face once moved slightly towards the
-  // face’s centroid.
+  // face’s centroid. Skip the points that are farther from the centroid than all
+  // the vertices of the face, even after that move (shorter than π ε): they are
+  // not in the face, if the face function agrees with the face’s polygon.
   function faceInvertNear(candidates) {
     for (var i = 0, n = candidates.length, node, p; i < n; ++i) {
       node = candidates[i][0], p = candidates[i][1];
-      if (node === faceDegrees(interpolate(p, node.centroid)(epsilon))) return p;
+      if (dot(node.axis, cartesian(p)) >= node.cosRadius - pi * epsilon
+          && node === faceDegrees(interpolate(p, node.centroid)(epsilon))) return p;
     }
   }
 
@@ -171,6 +177,16 @@ function faceCentroid(face) {
   return dx === 180 || dx === 360
       ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
       : centroid({type: "MultiPoint", coordinates: face});
+}
+
+// The cartesian coordinates of a point given in degrees.
+function cartesian(coordinates) {
+  var lambda = coordinates[0] * radians, phi = coordinates[1] * radians, cosPhi = cos(phi);
+  return [cosPhi * cos(lambda), cosPhi * sin(lambda), sin(phi)];
+}
+
+function dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 // Tests equality of two spherical points.
