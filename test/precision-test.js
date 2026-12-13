@@ -1,5 +1,5 @@
 import assert from "assert";
-import {geoAitoffRaw, geoEckert4Raw, geoMollweideRaw, geoVanDerGrintenRaw, geoWinkel3Raw} from "../src/index.js";
+import {geoAitoffRaw, geoEckert4Raw, geoMollweideRaw, geoVanDerGrintenRaw, geoWagner4Raw, geoWinkel3Raw} from "../src/index.js";
 
 // Raw projections (unit sphere, radians) close to the poles and the origin,
 // where some formulas lost digits or did not converge. Expected values are
@@ -12,6 +12,11 @@ const cases = [
   [geoMollweideRaw, -3.12413936106985, -1.5707961522619713, -0.000092776391755730198, -1.4142135616037717, -3.1241392851043444, -1.570796152261965, 3.5e-13],
   // mollweide: near the poles the Newton iteration stopped early; the inverse used asin() near 1
   [geoMollweideRaw, 1.7453292519943295, 1.5706217938696971, 0.0051830330009742215, 1.4142058691353313, 1.7453292519840476, 1.5706217938696956, 1.0e-13],
+  // mollweide, wagner4: away from the poles the Newton iteration stopped at a step of 1e-6, up to 4e-13 from the root
+  [geoMollweideRaw, 2.9670597283903604, 0.8203047484373349, 2.1044310706625105, 0.8710669577575865, 2.9670597283903604, 0.8203047484373349, 1.0e-13],
+  [geoMollweideRaw, 1.7453292519943295, 0.8203047484373349, 1.2379006298014767, 0.8710669577575865, 1.7453292519943295, 0.8203047484373349, 1.0e-13],
+  [geoWagner4Raw, 2.9670597283903604, 0.9424777960769379, 1.9518549997384094, 1.0134218114491647, 2.9670597283903604, 0.9424777960769379, 1.0e-13],
+  [geoWagner4Raw, 1.7453292519943295, 0.9424777960769379, 1.148149999846123, 1.0134218114491647, 1.7453292519943295, 0.9424777960769379, 1.0e-13],
   // eckert4: near the poles the Newton iteration stopped early; the inverse used asin() near 1
   [geoEckert4Raw, -2.6179938779914944, 1.5707945814656445, -1.1054196014084596, 1.3265004281733952, -2.6179938780283305, 1.5707945814761748, 2.1e-10],
   // eckert4: near the poles the Newton iteration stopped early; the inverse used asin() near 1
@@ -31,6 +36,9 @@ const cases = [
   [geoVanDerGrintenRaw, 0.00000000017453292519943295, 0.0087266462599716477, 0.00000000017453157847398032, 0.0087267135962442792, 0.00000000017453292519943295, 0.008726646259971647, 1.0e-13],
   // vanDerGrinten: close to the origin the formulas lost the digits; within 1e-6 of the equator or the central meridian y or the longitude was 0
   [geoVanDerGrintenRaw, -0.0000052359877559829886, 0.00000099483767363676799, -0.0000052359877559824635, 0.00000099483767363686775, -0.0000052359877559829885, 0.00000099483767363676796, 1.0e-13],
+  // vanDerGrinten: beyond |lambda| = pi, with the same formulas as within
+  [geoVanDerGrintenRaw, 4, 0.5235987755982988, 2.4124051415940135, 0.5938487755277346, null, null, null],
+  [geoVanDerGrintenRaw, -4, -1.0471975511965976, -2.135597875702014, -1.4268185448138688, null, null, null],
   // winkel3: close to the origin the inverse lost half the digits (1 - D * D, acos(D))
   [geoWinkel3Raw, 0.000000017453292519943295, 0.0000000069813170079773182, 0.000000014282201815527202, 0.0000000069813170079773182, 0.000000017453292519943295, 0.0000000069813170079773181, 1.0e-13],
   // aitoff: the Newton inverse did not converge close to the outline and the poles
@@ -44,6 +52,7 @@ const names = [
   [geoEckert4Raw, "geoEckert4Raw"],
   [geoMollweideRaw, "geoMollweideRaw"],
   [geoVanDerGrintenRaw, "geoVanDerGrintenRaw"],
+  [geoWagner4Raw, "geoWagner4Raw"],
   [geoWinkel3Raw, "geoWinkel3Raw"]
 ];
 
@@ -51,6 +60,15 @@ function distance(l1, p1, l2, p2) {
   const a = Math.sin((p2 - p1) / 2), b = Math.sin((l2 - l1) / 2);
   return 2 * Math.asin(Math.sqrt(a * a + Math.cos(p1) * Math.cos(p2) * b * b));
 }
+
+it("geoVanDerGrintenRaw is exact at the poles, and close to the exact value next to them", () => {
+  assert.deepStrictEqual(geoVanDerGrintenRaw(1, Math.PI / 2), [0, Math.PI]);
+  assert.deepStrictEqual(geoVanDerGrintenRaw(1, -Math.PI / 2), [0, -Math.PI]);
+  assert.deepStrictEqual(geoVanDerGrintenRaw.invert(0, Math.PI), [0, Math.PI / 2]);
+  // 5e-11 rad from the pole, where 1 ulp of the latitude moves the exact value by about 1e-10
+  const [x, y] = geoVanDerGrintenRaw(1.7453292519943295, 1.5707963267448966);
+  assert(Math.hypot(x - 0.000024996853157809468, y - 3.1415770998543233) < 1e-10, `${[x, y]}`);
+});
 
 for (const [raw, lambda, phi, x, y, lambdaInv, phiInv, tolerance] of cases) {
   const name = names.find(([r]) => r === raw)[1];
