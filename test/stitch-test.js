@@ -205,3 +205,31 @@ it("stitch(Whole Earth MultiPolygon) yields the Sphere", () => {
     type: "Sphere"
   });
 });
+
+// The frame of the map, clockwise as d3’s exterior rings, and counterclockwise.
+const frame = [[-180, -90], [-180, 0], [-180, 90], [0, 90], [180, 90], [180, 0], [180, -90], [0, -90], [-180, -90]];
+const frameReversed = frame.slice().reverse();
+const hole = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
+const island = [[2, 2], [2, 8], [8, 8], [8, 2], [2, 2]];
+
+it("stitch(Polygon) along the frame of the map yields the Sphere if the ring is clockwise", () => {
+  assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [frame]}), {type: "Sphere"});
+  assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [frameReversed]}), {type: "Polygon", coordinates: []});
+});
+
+it("stitch(Polygon) along the frame of the map, with a hole, keeps the hole", () => {
+  assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [frame, hole]}), {type: "Polygon", coordinates: [hole]});
+  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [[frame, hole], [island]]}), {type: "MultiPolygon", coordinates: [[hole], [island]]});
+});
+
+it("stitch(Polygon) of zero area along the antimeridian or a pole is empty", () => {
+  for (const ring of [
+    [[180, 0], [180, 10], [180, 0]],
+    [[-180, 90], [180, 90], [-180, 90]],
+    [[-180, -90], [-180, 90], [-180, -90]]
+  ]) {
+    assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [ring]}), {type: "Polygon", coordinates: []});
+    assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [[ring]]}), {type: "MultiPolygon", coordinates: []});
+    assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [[ring], [island]]}), {type: "MultiPolygon", coordinates: [[island]]});
+  }
+});
