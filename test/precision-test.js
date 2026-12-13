@@ -7,6 +7,17 @@ import {geoAitoffRaw, geoEckert4Raw, geoMollweideRaw, geoVanDerGrintenRaw, geoWa
 // checked as an angular distance, and its tolerance is at least 1e-12 rad
 // (6 micrometres on the Earth), more where moving the input by 1 ulp moves
 // the exact inverse by about as much (close to the poles of eckert4).
+it("geoWinkel3Raw.invert is within 1e-14 of the exact value away from the origin", () => {
+  // The Newton iteration stopped at a step of 1e-6, up to 7e-13 from the root
+  for (const [x, y, lambda, phi] of [
+    [2.480461807194891, 0.3985069805439714, 3.12413936106985, 0.3141592653589793],
+    [2.3663412109851203, 0.3665419951700499, 2.9670597283903604, 0.29670597283903605]
+  ]) {
+    const [l, p] = geoWinkel3Raw.invert(x, y);
+    assert(distance(l, p, lambda, phi) < 1e-14, `${[l, p]} should be ${[lambda, phi]}`);
+  }
+});
+
 const cases = [
   // mollweide: near the poles the Newton iteration stopped early; the inverse used asin() near 1
   [geoMollweideRaw, -3.12413936106985, -1.5707961522619713, -0.000092776391755730198, -1.4142135616037717, -3.1241392851043444, -1.570796152261965, 3.5e-13],
