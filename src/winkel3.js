@@ -1,6 +1,6 @@
 import {geoProjection as projection} from "d3-geo";
 import {aitoffRaw} from "./aitoff.js";
-import {halfPi, epsilon, sin, cos, sqrt, abs, acos} from "./math.js";
+import {halfPi, pi, sin, cos, sqrt, abs, atan2} from "./math.js";
 
 export function winkel3Raw(lambda, phi) {
   var coordinates = aitoffRaw(lambda, phi);
@@ -11,7 +11,9 @@ export function winkel3Raw(lambda, phi) {
 }
 
 winkel3Raw.invert = function(x, y) {
-  var lambda = x, phi = y, i = 25;
+  // Newton's method, from the equator, where x = λ (1 + 2/π) / 2 and y = φ; once a step is below
+  // 1e-8, the error is below 1e-16.
+  var lambda = x * pi / (halfPi + 1), phi = y, i = 25;
   do {
     var cosphi = cos(phi),
         sinphi = sin(phi),
@@ -22,8 +24,10 @@ winkel3Raw.invert = function(x, y) {
         coslambda_2 = cos(lambda / 2),
         sinlambda_2 = sin(lambda / 2),
         sin2lambda_2 = sinlambda_2 * sinlambda_2,
-        C = 1 - cos2phi * coslambda_2 * coslambda_2,
-        E = C ? acos(cosphi * coslambda_2) * sqrt(F = 1 / C) : F = 0,
+        // 1 - (cos(phi) * cos(lambda / 2))^2 and its acos(), computed so that
+        // they stay accurate close to the origin
+        C = sin2phi + cos2phi * sin2lambda_2,
+        E = C ? atan2(sqrt(C), cosphi * coslambda_2) * sqrt(F = 1 / C) : F = 0,
         F,
         fx = 0.5 * (2 * E * cosphi * sinlambda_2 + lambda / halfPi) - x,
         fy = 0.5 * (E * sinphi + phi) - y,
@@ -35,7 +39,7 @@ winkel3Raw.invert = function(x, y) {
         dlambda = (fy * dxdphi - fx * dydphi) / denominator,
         dphi = (fx * dydlambda - fy * dxdlambda) / denominator;
     lambda -= dlambda, phi -= dphi;
-  } while ((abs(dlambda) > epsilon || abs(dphi) > epsilon) && --i > 0);
+  } while ((abs(dlambda) > 1e-8 || abs(dphi) > 1e-8) && --i > 0);
   return [lambda, phi];
 };
 
