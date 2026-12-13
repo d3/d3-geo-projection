@@ -1,4 +1,5 @@
-import {geoSpilhaus} from "../src/index.js";
+import {it} from "vitest";
+import {geoSpilhaus} from "d3-geo-projection";
 import {assertProjectionEqual} from "./asserts.js";
 
 it("geoSpilhaus(point) returns the expected values", () => {

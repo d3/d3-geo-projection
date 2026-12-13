@@ -1,4 +1,5 @@
-import {geoAdams2} from "../src/index.js";
+import {it} from "vitest";
+import {geoAdams2} from "d3-geo-projection";
 import {assertProjectionEqual} from "./asserts.js";
 
 it("geoAdams2(point) returns the expected values", () => {
