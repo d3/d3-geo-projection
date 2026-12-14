@@ -1,5 +1,6 @@
+import {extent, merge} from "d3-array";
 import {geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
-import {abs, cos, degrees, epsilon, min, pi, radians, sin} from "../math.js";
+import {abs, cos, degrees, epsilon, max, min, pi, radians, sin} from "../math.js";
 import {default as matrix, multiply, inverse} from "./matrix.js";
 
 // Creates a polyhedral projection.
@@ -82,6 +83,7 @@ export default function(root, face) {
     for (var i = 0, n = nodes.length; next || i < n;) {
       node = next || nodes[i++], next = null;
       if (tried.has(node)) continue;
+      if (tried.size === 2 && !inOutline(x, y)) return; // two faces failed: is the point on the map?
       tried.add(node);
       invert = node.project.invert, t = node.inverse;
       p = invert && invert(t ? [t[0] * x + t[1] * y + t[2], t[3] * x + t[4] * y + t[5]] : [x, y]);
@@ -137,6 +139,39 @@ export default function(root, face) {
     return rotateStream;
   };
 
+  // Whether a point of the plane is on the map: inside the outline of the map,
+  // resampled to within 1e-6, or near it, within epsilon of the map’s size, as
+  // the outline is moved into the faces by epsilon (see outline).
+  var rings, tolerance2;
+  function inOutline(x, y) {
+    if (!rings) {
+      var c = forward(0, 0), // d3 centers the plane on [0°, 0°]
+          ring,
+          stream = projection(forward).scale(1).translate([0, 0]).precision(1e-6).stream({
+            polygonStart: noop, polygonEnd: noop, lineEnd: noop,
+            lineStart: function() { rings.push(ring = []); },
+            point: function(x, y) { ring.push([x + c[0], y - c[1]]); }
+          });
+      rings = [];
+      stream.polygonStart(), stream.lineStart(), outline(stream, root), stream.lineEnd(), stream.polygonEnd();
+      var points = merge(rings),
+          ex = extent(points, function(d) { return d[0]; }),
+          ey = extent(points, function(d) { return d[1]; });
+      tolerance2 = (epsilon * max(ex[1] - ex[0], ey[1] - ey[0])) ** 2;
+    }
+    var inside = false, d2 = Infinity;
+    for (var j = 0; j < rings.length; ++j) {
+      for (var r = rings[j], i = 0, n = r.length, x0 = r[n - 1][0], y0 = r[n - 1][1], x1, y1, dx, dy, t; i < n; ++i) {
+        x1 = r[i][0], y1 = r[i][1], dx = x1 - x0, dy = y1 - y0;
+        t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy) || 0));
+        if ((y1 > y) !== (y0 > y) && x < x0 + dx * (y - y0) / dy) inside = !inside;
+        d2 = min(d2, (x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2);
+        x0 = x1, y0 = y1;
+      }
+    }
+    return inside || d2 < tolerance2;
+  }
+
   return proj.angle(-30);
 }
 
@@ -167,6 +202,8 @@ function outline(stream, node, parent) {
     }
   }
 }
+
+function noop() {}
 
 // The centroid of a face.
 function faceCentroid(face) {
