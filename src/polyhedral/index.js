@@ -1,5 +1,6 @@
+import {extent, merge} from "d3-array";
 import {geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
-import {abs, degrees, epsilon, radians} from "../math.js";
+import {abs, cos, degrees, epsilon, max, min, pi, radians, sin} from "../math.js";
 import {default as matrix, multiply, inverse} from "./matrix.js";
 
 // Creates a polyhedral projection.
@@ -8,11 +9,14 @@ import {default as matrix, multiply, inverse} from "./matrix.js";
 //  * face: a function that returns the appropriate node for a given {lambda, phi}
 //    point (radians).
 export default function(root, face) {
+  var nodes = [];
 
   recurse(root, {transform: null});
 
   function recurse(node, parent) {
+    nodes.push(node);
     node.edges = faceEdges(node.face);
+    node.centroid = faceCentroid(node.face);
     // Find shared edge.
     if (parent.face) {
       var shared = node.shared = sharedEdge(node.face, parent.face),
@@ -54,29 +58,62 @@ export default function(root, face) {
     return point;
   }
 
-  // Naive inverse!  A faster solution would use bounding boxes, or even a
-  // polygonal quadtree.
-  if (hasInverse(root)) forward.invert = function(x, y) {
-    var coordinates = faceInvert(root, [x, -y]);
-    return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
-  };
+  if (hasInverse(root)) {
+    // The inverse transform and the projected centroid of each face; the centroid
+    // in cartesian coordinates, and the cosine of the angle to the farthest vertex.
+    nodes.forEach(function(node) {
+      var t = node.transform, c = node.project(node.centroid), a = cartesian(node.centroid);
+      node.inverse = t && inverse(t);
+      node.center = t ? [t[0] * c[0] + t[1] * c[1] + t[2], t[3] * c[0] + t[4] * c[1] + t[5]] : c;
+      node.axis = a;
+      node.cosRadius = node.face.reduce(function(m, v) { return min(m, dot(a, cartesian(v))); }, 1);
+    });
 
-  function faceInvert(node, coordinates) {
-    var invert = node.project.invert,
-        t = node.transform,
-        point = coordinates;
-    if (t) {
-      t = inverse(t);
-      point = [
-        t[0] * point[0] + t[1] * point[1] + t[2],
-        (t[3] * point[0] + t[4] * point[1] + t[5])
-      ];
+    forward.invert = function(x, y) {
+      var candidates = [],
+          coordinates = faceInvert(x, -y, candidates) || faceInvertNear(candidates);
+      return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
+    };
+  }
+
+  // Tries first the face whose projected centroid is nearest, then the face
+  // that contains the inverted point, and so on; then all the other faces.
+  function faceInvert(x, y, candidates) {
+    var tried = new Set(), next = nearest(x, y), node, invert, t, p, f;
+    for (var i = 0, n = nodes.length; next || i < n;) {
+      node = next || nodes[i++], next = null;
+      if (tried.has(node)) continue;
+      if (tried.size === 2 && !inOutline(x, y)) return; // two faces failed: is the point on the map?
+      tried.add(node);
+      invert = node.project.invert, t = node.inverse;
+      p = invert && invert(t ? [t[0] * x + t[1] * y + t[2], t[3] * x + t[4] * y + t[5]] : [x, y]);
+      if (p && !isNaN(p[0])) {
+        if (node === (f = faceDegrees(p))) return p;
+        candidates.push([node, p]);
+        if (nodes.includes(f)) next = f; // the tree might not hold all the faces
+      }
     }
-    if (invert && node === faceDegrees(p = invert(point))) return p;
-    var p,
-        children = node.children;
-    for (var i = 0, n = children && children.length; i < n; ++i) {
-      if (p = faceInvert(children[i], coordinates)) return p;
+  }
+
+  // The face whose projected centroid is nearest to the point.
+  function nearest(x, y) {
+    for (var i = 0, n = nodes.length, d, d0 = Infinity, c, node; i < n; ++i) {
+      c = nodes[i].center;
+      if ((d = (x - c[0]) * (x - c[0]) + (y - c[1]) * (y - c[1])) < d0) d0 = d, node = nodes[i];
+    }
+    return node;
+  }
+
+  // A point on the edge of a face can be assigned to a neighboring face by
+  // rounding; accept it if it is in the face once moved slightly towards the
+  // face’s centroid. Skip the points that are farther from the centroid than all
+  // the vertices of the face, even after that move (shorter than π ε): they are
+  // not in the face, if the face function agrees with the face’s polygon.
+  function faceInvertNear(candidates) {
+    for (var i = 0, n = candidates.length, node, p; i < n; ++i) {
+      node = candidates[i][0], p = candidates[i][1];
+      if (dot(node.axis, cartesian(p)) >= node.cosRadius - pi * epsilon
+          && node === faceDegrees(interpolate(p, node.centroid)(epsilon))) return p;
     }
   }
 
@@ -102,6 +139,39 @@ export default function(root, face) {
     return rotateStream;
   };
 
+  // Whether a point of the plane is on the map: inside the outline of the map,
+  // resampled to within 1e-6, or near it, within epsilon of the map’s size, as
+  // the outline is moved into the faces by epsilon (see outline).
+  var rings, tolerance2;
+  function inOutline(x, y) {
+    if (!rings) {
+      var c = forward(0, 0), // d3 centers the plane on [0°, 0°]
+          ring,
+          stream = projection(forward).scale(1).translate([0, 0]).precision(1e-6).stream({
+            polygonStart: noop, polygonEnd: noop, lineEnd: noop,
+            lineStart: function() { rings.push(ring = []); },
+            point: function(x, y) { ring.push([x + c[0], y - c[1]]); }
+          });
+      rings = [];
+      stream.polygonStart(), stream.lineStart(), outline(stream, root), stream.lineEnd(), stream.polygonEnd();
+      var points = merge(rings),
+          ex = extent(points, function(d) { return d[0]; }),
+          ey = extent(points, function(d) { return d[1]; });
+      tolerance2 = (epsilon * max(ex[1] - ex[0], ey[1] - ey[0])) ** 2;
+    }
+    var inside = false, d2 = Infinity;
+    for (var j = 0; j < rings.length; ++j) {
+      for (var r = rings[j], i = 0, n = r.length, x0 = r[n - 1][0], y0 = r[n - 1][1], x1, y1, dx, dy, t; i < n; ++i) {
+        x1 = r[i][0], y1 = r[i][1], dx = x1 - x0, dy = y1 - y0;
+        t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy) || 0));
+        if ((y1 > y) !== (y0 > y) && x < x0 + dx * (y - y0) / dy) inside = !inside;
+        d2 = min(d2, (x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2);
+        x0 = x1, y0 = y1;
+      }
+    }
+    return inside || d2 < tolerance2;
+  }
+
   return proj.angle(-30);
 }
 
@@ -110,16 +180,9 @@ function outline(stream, node, parent) {
       edges = node.edges,
       n = edges.length,
       edge,
-      multiPoint = {type: "MultiPoint", coordinates: node.face},
-      notPoles = node.face.filter(function(d) { return abs(d[1]) !== 90; }),
-      b = bounds({type: "MultiPoint", coordinates: notPoles}),
+      c = node.centroid,
       inside = false,
-      j = -1,
-      dx = b[1][0] - b[0][0];
-  // TODO
-  var c = dx === 180 || dx === 360
-      ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
-      : centroid(multiPoint);
+      j = -1;
   // First find the shared edge…
   if (parent) while (++j < n) {
     if (edges[j] === parent) break;
@@ -138,6 +201,29 @@ function outline(stream, node, parent) {
       if (edge !== parent) outline(stream, edge, node);
     }
   }
+}
+
+function noop() {}
+
+// The centroid of a face.
+function faceCentroid(face) {
+  var notPoles = face.filter(function(d) { return abs(d[1]) !== 90; }),
+      b = bounds({type: "MultiPoint", coordinates: notPoles}),
+      dx = b[1][0] - b[0][0];
+  // TODO
+  return dx === 180 || dx === 360
+      ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
+      : centroid({type: "MultiPoint", coordinates: face});
+}
+
+// The cartesian coordinates of a point given in degrees.
+function cartesian(coordinates) {
+  var lambda = coordinates[0] * radians, phi = coordinates[1] * radians, cosPhi = cos(phi);
+  return [cosPhi * cos(lambda), cosPhi * sin(lambda), sin(phi)];
+}
+
+function dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 // Tests equality of two spherical points.
