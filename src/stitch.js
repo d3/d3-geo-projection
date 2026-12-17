@@ -100,6 +100,24 @@ function stitchFragments(fragments) {
       end,
       endFragment;
 
+  // Joining two fragments also joins their polygons, including any rings
+  // that closed before the fragments met.
+  var parents = new Map();
+
+  function root(polygon) {
+    var target = polygon;
+    while (parents.has(target)) target = parents.get(target);
+    if (target !== polygon) parents.set(polygon, target);
+    return target;
+  }
+
+  function join(a, b) {
+    a = root(a);
+    b = root(b);
+    if (a !== b) parents.set(b, a);
+    return a;
+  }
+
   // For each fragment…
   for (i = 0; i < n; ++i) {
     fragment = fragments[i];
@@ -140,7 +158,7 @@ function stitchFragments(fragments) {
         delete fragmentByStart[startFragment.ring[0]];
         startFragment.ring.pop(); // drop the shared coordinate
         fragments[startFragment.index] = null;
-        fragment = {index: -1, polygon: startFragment.polygon, ring: startFragment.ring.concat(fragment.ring)};
+        fragment = {index: -1, polygon: join(startFragment.polygon, fragment.polygon), ring: startFragment.ring.concat(fragment.ring)};
 
         if (startFragment === endFragment) {
           // Connect both ends to this single fragment to create a ring.
@@ -153,7 +171,7 @@ function stitchFragments(fragments) {
         delete fragmentByStart[end];
         delete fragmentByEnd[endFragment.ring[endFragment.ring.length - 1]];
         fragment.ring.pop(); // drop the shared coordinate
-        fragment = {index: n++, polygon: endFragment.polygon, ring: fragment.ring.concat(endFragment.ring)};
+        fragment = {index: n++, polygon: join(endFragment.polygon, fragment.polygon), ring: fragment.ring.concat(endFragment.ring)};
         fragments[endFragment.index] = null;
         fragments.push(fragmentByStart[fragment.ring[0]] = fragmentByEnd[fragment.ring[fragment.ring.length - 1]] = fragment);
       } else {
@@ -162,6 +180,31 @@ function stitchFragments(fragments) {
       }
     }
   }
+
+  // Collect each connected component without changing the order of
+  // polygons that did not participate in a join.
+  var joined = new Set();
+  for (const polygon of parents.keys()) {
+    const target = root(polygon);
+    for (const ring of polygon) target.push(ring);
+    polygon.length = 0;
+    joined.add(target);
+  }
+  for (const polygon of joined) {
+    if (polygon.length > 1) exteriorFirst(polygon);
+  }
+}
+
+// The northernmost intersection with the cut is on the exterior.
+// A hole can also meet the cut, but only inside the exterior's span.
+function exteriorFirst(polygon) {
+  var north = -Infinity, exterior = 0;
+  for (var i = 0; i < polygon.length; ++i) {
+    for (const [x, y] of polygon[i]) {
+      if ((x === x0 || x === x1) && y > north) north = y, exterior = i;
+    }
+  }
+  if (exterior) polygon.unshift(polygon.splice(exterior, 1)[0]);
 }
 
 function stitchFeature(input) {

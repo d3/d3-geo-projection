@@ -174,6 +174,52 @@ it("stitch(Polygon) with a hole across the antimeridian and cut along the antime
   });
 });
 
+it("stitch(MultiPolygon) keeps a hole formed by joining two polygons at the antimeridian", () => {
+  const a = [[[175, 5], [175, -5], [180, -5], [180, -10], [170, -10], [170, 10], [180, 10], [180, 5], [175, 5]]];
+  const b = [[[-180, 10], [-170, 10], [-170, -10], [-180, -10], [-180, 10]]];
+  const island = [[[176, 1], [178, 1], [178, -1], [176, -1], [176, 1]]];
+  const hole = [[-180, 5], [175, 5], [175, -5], [-180, -5], [-180, 5]];
+  for (const coordinates of [[a, b, island], [b, a, island]]) {
+    const {coordinates: polygons} = geoStitch({type: "MultiPolygon", coordinates});
+    assert.strictEqual(polygons.length, 2);
+    assert.strictEqual(polygons[0].length, 2);
+    assert.deepStrictEqual(polygons[0][1], hole);
+    assert.deepStrictEqual(polygons[1], island);
+  }
+});
+
+it("stitch(MultiPolygon) retains holes from both sides of the antimeridian", () => {
+  const a = [[171, 1], [171, -1], [173, -1], [173, 1], [171, 1]];
+  const b = [[-177, 1], [-177, -1], [-173, -1], [-173, 1], [-177, 1]];
+  assert.deepStrictEqual(geoStitch({
+    type: "MultiPolygon",
+    coordinates: [
+      [[[170, -10], [170, 10], [180, 10], [180, -10], [170, -10]], a],
+      [[[-180, 10], [-170, 10], [-170, -10], [-180, -10], [-180, 10]], b]
+    ]
+  }), {
+    type: "MultiPolygon",
+    coordinates: [
+      [[[-180, -10], [170, -10], [170, 10], [-180, 10], [-170, 10], [-170, -10], [-180, -10]], a, b]
+    ]
+  });
+});
+
+it("stitch(MultiPolygon) keeps a hole when three pieces join into one polygon", () => {
+  const hole = [[-177, -6], [-177, -8], [-173, -8], [-173, -6], [-177, -6]];
+  const {coordinates} = geoStitch({
+    type: "MultiPolygon",
+    coordinates: [
+      [[[175, 5], [175, -5], [180, -5], [180, -10], [170, -10], [170, 10], [180, 10], [180, 5], [175, 5]]],
+      [[[-180, 10], [-170, 10], [-170, 5], [-180, 5], [-180, 10]]],
+      [[[-180, -5], [-170, -5], [-170, -10], [-180, -10], [-180, -5]], hole]
+    ]
+  });
+  assert.strictEqual(coordinates.length, 1);
+  assert.strictEqual(coordinates[0].length, 2);
+  assert.deepStrictEqual(coordinates[0][1], hole);
+});
+
 ["fiji", "antarctica", "russia"].forEach(function(name) {
   it("stitch(" + name + ")", async () => {
     const unstitched = JSON.parse(await readFile(`./test/data/unstitched-${name}.json`));
