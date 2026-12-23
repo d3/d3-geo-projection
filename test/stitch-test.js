@@ -189,6 +189,20 @@ it("stitch(MultiPolygon) joins rings that start on the antimeridian", () => {
   });
 });
 
+it("stitch(MultiPolygon) keeps the holes with the polygons that it joins", () => {
+  const east = [[-180, 10], [-170, 10], [-170, -10], [-180, -10], [-180, 10]];
+  // a hole on each side
+  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [
+    [[[170, -10], [170, 10], [180, 10], [180, -10], [170, -10]], [[172, -2], [176, -2], [176, 2], [172, 2], [172, -2]]],
+    [east, [[-176, -2], [-172, -2], [-172, 2], [-176, 2], [-176, -2]]]
+  ]}).coordinates.map((polygon) => polygon.length), [3]);
+  // a hole formed at the antimeridian
+  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [
+    [[[180, 10], [180, 4], [176, 4], [176, -4], [180, -4], [180, -10], [170, -10], [170, 10], [180, 10]]],
+    [east]
+  ]}).coordinates.map((polygon) => polygon.length), [2]);
+});
+
 ["fiji", "antarctica", "russia"].forEach(function(name) {
   it("stitch(" + name + ")", async () => {
     const unstitched = JSON.parse(await readFile(`./test/data/unstitched-${name}.json`));

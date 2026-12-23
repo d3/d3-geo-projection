@@ -114,6 +114,22 @@ function extractFragments(rings, polygon, fragments) {
   return sphere;
 }
 
+// The polygon that collects the rings of the specified polygon.
+function target(polygon) {
+  while (polygon.target) polygon = polygon.target;
+  return polygon;
+}
+
+// When two fragments join, the rings of their polygons bound the same polygon.
+function join(a, b) {
+  if ((a = target(a)) !== (b = target(b))) {
+    for (var i = 0; i < b.length; ++i) a.push(b[i]);
+    b.length = 0;
+    b.target = a;
+  }
+  return a;
+}
+
 // Now stitch the fragments back together into rings.
 function stitchFragments(fragments) {
   var i, n = fragments.length;
@@ -158,7 +174,7 @@ function stitchFragments(fragments) {
 
       // If this fragment is closed, add it as a standalone ring.
       if (start[0] === end[0] && start[1] === end[1]) {
-        fragment.polygon.push(fragment.ring);
+        target(fragment.polygon).push(fragment.ring);
         continue;
       }
 
@@ -167,7 +183,7 @@ function stitchFragments(fragments) {
         delete fragmentByStart[startFragment.ring[0]];
         startFragment.ring.pop(); // drop the shared coordinate
         fragments[startFragment.index] = null;
-        fragment = {index: -1, polygon: startFragment.polygon, ring: startFragment.ring.concat(fragment.ring)};
+        fragment = {index: -1, polygon: join(startFragment.polygon, fragment.polygon), ring: startFragment.ring.concat(fragment.ring)};
 
         if (startFragment === endFragment) {
           // Connect both ends to this single fragment to create a ring.
@@ -180,12 +196,12 @@ function stitchFragments(fragments) {
         delete fragmentByStart[end];
         delete fragmentByEnd[endFragment.ring[endFragment.ring.length - 1]];
         fragment.ring.pop(); // drop the shared coordinate
-        fragment = {index: n++, polygon: endFragment.polygon, ring: fragment.ring.concat(endFragment.ring)};
+        fragment = {index: n++, polygon: join(endFragment.polygon, fragment.polygon), ring: fragment.ring.concat(endFragment.ring)};
         fragments[endFragment.index] = null;
         fragments.push(fragmentByStart[fragment.ring[0]] = fragmentByEnd[fragment.ring[fragment.ring.length - 1]] = fragment);
       } else {
         fragment.ring.push(fragment.ring[0]); // close ring
-        fragment.polygon.push(fragment.ring);
+        target(fragment.polygon).push(fragment.ring);
       }
     }
   }
