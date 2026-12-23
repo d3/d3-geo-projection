@@ -59,7 +59,7 @@ robinsonRaw.invert = function(x, y) {
         c = v / u,
         di = t * (1 - c * t * (1 - 2 * c * t));
     if (di >= 0 || i0 === 1) {
-      phi = (y >= 0 ? 5 : -5) * (di + i);
+      phi = (y >= 0 ? 5 : -5) * (di + i0);
       var j = 50, delta;
       do {
         i = min(18, abs(phi) / 5);
