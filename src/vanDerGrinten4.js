@@ -50,7 +50,7 @@ vanDerGrinten4Raw.invert = function(x, y) {
         f = D * (B_C2 + C2 - 1) + 2 * sqrtF - x1 * (4 * B_C2 + D2),
         f_ = D * (2 * C * C_ + 2 * B_C * (1 + C_)) + F_ / sqrtF - 8 * B_C * (D * (-1 + C2 + B_C2) + 2 * sqrtF) * (1 + C_) / (D2 + 4 * B_C2);
     B -= delta = f / f_;
-  } while (delta * r * r > epsilon && --i > 0);
+  } while (abs(delta) * r * r > epsilon && --i > 0);
   return [
     sign(x) * (sqrt(D * D + 4) + D) * pi / 4,
     sy * halfPi * B
