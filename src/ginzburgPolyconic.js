@@ -29,7 +29,7 @@ export default function(a, b, c, d, e, f, g, h) {
           alpha = lambda * dAlphadLambda,
           xB2 = xB * xB,
           dxBdPhi = (2 * b + phi2 * (4 * c + phi2 * 6 * d)) * phi,
-          dyBdPhi = e + phi2 * (3 * f + phi2 * 5 * g),
+          dyBdPhi = e + phi2 * (3 * (f - h) + phi2 * 5 * g),
           dpdPhi = 2 * (xB * dxBdPhi + yB * (dyBdPhi - 1)),
           dqdPhi = 2 * (dyBdPhi - 1),
           dmdPhi = (dpdPhi * q - p * dqdPhi) / (q * q),
@@ -44,7 +44,7 @@ export default function(a, b, c, d, e, f, g, h) {
           fy = phi * (1 + phi2 * h) + m * versinAlpha - y,
           deltaxDeltaPhi = dmdPhi * sinAlpha + mcosAlpha * dAlphadPhi,
           deltaxDeltaLambda = mcosAlpha * dAlphadLambda,
-          deltayDeltaPhi = 1 + dmdPhi * versinAlpha + msinAlpha * dAlphadPhi,
+          deltayDeltaPhi = 1 + 3 * phi2 * h + dmdPhi * versinAlpha + msinAlpha * dAlphadPhi,
           deltayDeltaLambda = msinAlpha * dAlphadLambda,
           denominator = deltaxDeltaPhi * deltayDeltaLambda - deltayDeltaPhi * deltaxDeltaLambda;
       if (!denominator) break;
