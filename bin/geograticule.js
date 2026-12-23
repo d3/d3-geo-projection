@@ -60,4 +60,5 @@ function parseExtent(x) {
 
 function abort(error) {
   console.error(error.stack);
+  process.exitCode = 1;
 }

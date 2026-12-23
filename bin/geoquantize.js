@@ -34,6 +34,7 @@ var reader = read(program.args[0], options.newlineDelimited, quantize).then(end)
 
 reader.catch(error => {
   console.error(error.stack);
+  process.exitCode = 1;
 });
 
 function quantize(d) {

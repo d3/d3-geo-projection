@@ -45,6 +45,7 @@ var reader = projection().then(project => read(program.args[1], options.newlineD
 
 reader.catch(error => {
   console.error(error.stack);
+  process.exitCode = 1;
 });
 
 async function projection() {
