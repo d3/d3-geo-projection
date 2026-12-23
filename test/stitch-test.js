@@ -174,6 +174,21 @@ it("stitch(Polygon) with a hole across the antimeridian and cut along the antime
   });
 });
 
+it("stitch(MultiPolygon) joins rings that start on the antimeridian", () => {
+  assert.deepStrictEqual(geoStitch({
+    type: "MultiPolygon",
+    coordinates: [
+      [[[180, 10], [170, 10], [170, 20], [180, 20], [180, 10]]],
+      [[[-180, 20], [-170, 20], [-170, 10], [-180, 10], [-180, 20]]]
+    ]
+  }), {
+    type: "MultiPolygon",
+    coordinates: [
+      [[[-180, 20], [-170, 20], [-170, 10], [-180, 10], [170, 10], [170, 20], [-180, 20]]]
+    ]
+  });
+});
+
 ["fiji", "antarctica", "russia"].forEach(function(name) {
   it("stitch(" + name + ")", async () => {
     const unstitched = JSON.parse(await readFile(`./test/data/unstitched-${name}.json`));

@@ -31,6 +31,11 @@ function normalizePoint(y) {
   return y === y0 || y === y1 ? [0, y] : [x0, quantize(y)]; // pole or antimeridian?
 }
 
+function boundary(p) {
+  var x = p[0], y = p[1];
+  return x <= x0e || x >= x1e || y <= y0e || y >= y1e;
+}
+
 function clampPoint(p) {
   var x = p[0], y = p[1], clamped = false;
   if (x <= x0e) x = x0, clamped = true;
@@ -51,24 +56,26 @@ function extractFragments(rings, polygon, fragments) {
   for (var j = 0, m = rings.length; j < m; ++j) {
     var ring = rings[j].slice();
 
+    // If the ring starts in the middle of an antimeridian or polar fragment,
+    // its first and last points are normalized for later joining.
+    if (boundary(ring[0]) && (boundary(ring[1]) || boundary(ring[ring.length - 2]))) {
+      ring[0] = ring[ring.length - 1] = normalizePoint(ring[0][1]);
+    }
+
     // By default, assume that this ring doesn’t need any stitching.
     fragments.push({index: -1, polygon: polygon, ring: ring});
 
     for (var i = 0, n = ring.length; i < n; ++i) {
       var point = ring[i],
-          x = point[0],
           y = point[1];
 
       // If this is an antimeridian or polar point…
-      if (x <= x0e || x >= x1e || y <= y0e || y >= y1e) {
+      if (boundary(point)) {
         ring[i] = clampPoint(point);
 
         // Advance through any antimeridian or polar points…
         for (var k = i + 1; k < n; ++k) {
-          var pointk = ring[k],
-              xk = pointk[0],
-              yk = pointk[1];
-          if (xk > x0e && xk < x1e && yk > y0e && yk < y1e) break;
+          if (!boundary(ring[k])) break;
         }
 
         // If this was just a single antimeridian or polar point,
