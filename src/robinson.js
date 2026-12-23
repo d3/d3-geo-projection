@@ -1,5 +1,5 @@
 import {geoProjection as projection} from "d3-geo";
-import {abs, degrees, epsilon2, floor, max, min, pi, radians, sign} from "./math.js";
+import {abs, degrees, floor, max, min, pi, radians, sign, sqrt} from "./math.js";
 
 var K = [
   [0.9986, -0.062],
@@ -57,28 +57,14 @@ robinsonRaw.invert = function(x, y) {
         v = cy - 2 * by + ay,
         t = 2 * (abs(y) - by) / u,
         c = v / u,
-        di = t * (1 - c * t * (1 - 2 * c * t));
-    if (di >= 0 || i0 === 1) {
-      phi = (y >= 0 ? 5 : -5) * (di + i0);
-      var j = 50, delta;
-      do {
-        i = min(18, abs(phi) / 5);
-        i0 = floor(i);
-        di = i - i0;
-        ay = K[i0][1];
-        by = K[i0 + 1][1];
-        cy = K[min(19, i0 + 2)][1];
-        phi -= (delta = sign(y) * (by + di * (cy - ay) / 2 + di * di * (cy - 2 * by + ay) / 2) - y) * degrees;
-      } while (abs(delta) > epsilon2 && --j > 0);
-      break;
-    }
-  } while (--i0 >= 0);
+        di = 2 * t / (1 + sqrt(1 + 4 * c * t));
+  } while (di < 0 && --i0 >= 0);
   var ax = K[i0][0],
       bx = K[i0 + 1][0],
       cx = K[min(19, i0 + 2)][0];
   return [
     x / (bx + di * (cx - ax) / 2 + di * di * (cx - 2 * bx + ax) / 2),
-    phi * radians
+    (y >= 0 ? 5 : -5) * (di + i0) * radians
   ];
 };
 
