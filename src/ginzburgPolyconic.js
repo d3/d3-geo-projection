@@ -1,4 +1,4 @@
-import {abs, asin, cos, epsilon, pi, sin, sqrt} from "./math.js";
+import {abs, asin, cos, epsilon, halfPi, max, min, pi, sin, sqrt} from "./math.js";
 
 export default function(a, b, c, d, e, f, g, h) {
   if (arguments.length < 8) h = 0;
@@ -15,7 +15,7 @@ export default function(a, b, c, d, e, f, g, h) {
 
   forward.invert = function(x, y) {
     var lambda = pi * x / a,
-        phi = y,
+        phi = max(-halfPi, min(halfPi, y)),
         deltaLambda, deltaPhi, i = 50;
     do {
       var phi2 = phi * phi,
