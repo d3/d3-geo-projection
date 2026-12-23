@@ -15,18 +15,10 @@ export default function(file, newlineDelimited, callback) {
     });
   }
 
-  function readNewlineDelimitedObjects() {
-    return new Promise(function(resolve, reject) {
-      var queue = Promise.resolve();
-      createInterface({
-        input: input,
-        output: null
-      }).on("line", function(line) {
-        queue = queue.then(function() { return callbackObject(JSON.parse(line)); });
-      }).on("close", function() {
-        queue.then(function() { resolve(); }, reject);
-      }).on("error", reject);
-    });
+  async function readNewlineDelimitedObjects() {
+    for await (var line of createInterface({input, output: null})) {
+      await callbackObject(JSON.parse(line));
+    }
   }
 
   function callbackObject(object) {
