@@ -57,6 +57,7 @@ export function solve2d(f, MAX_ITERATIONS, eps) {
         D = dyb * dxa - dya * dxb,
         // a fraction t of the newton step — or of a half-step for small D
         l = (abs(D) < 0.5 ? 0.5 : 1) * t / D;
+      if (!D) break; // f is singular here
       da = (ty * dxb - tx * dyb) * l;
       db = (tx * dya - ty * dxa) * l;
       // we're crawling; stop at the last evaluated point, in case f is
