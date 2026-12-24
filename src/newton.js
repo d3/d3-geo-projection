@@ -21,9 +21,11 @@ export function solve2d(f, MAX_ITERATIONS, eps) {
   if (MAX_ITERATIONS === undefined) MAX_ITERATIONS = 40;
   if (eps === undefined) eps = epsilon2;
   return function(x, y, a, b) {
-    var err2, da, db, t = 1;
+    var err2, da, db, t = 1, ea, eb;
     a = a === undefined ? 0 : +a;
     b = b === undefined ? 0 : +b;
+    ea = a > 0 ? -epsilon : epsilon;
+    eb = b > 0 ? -epsilon : epsilon;
     for (var i = 0; i < MAX_ITERATIONS; i++) {
       var p = f(a, b),
         // diffs
@@ -44,10 +46,11 @@ export function solve2d(f, MAX_ITERATIONS, eps) {
       // after half a step, try three quarters of the next, then 15/16…
       t = t < 0.5 ? 1 : t * (2 - t);
 
-      // partial derivatives
-      var ea = (a > 0 ? -1 : 1) * eps,
-        eb = (b > 0 ? -1 : 1) * eps,
-        pa = f(a + ea, b),
+      // partial derivatives; the differences are taken backward (toward the
+      // origin at first), where f is defined and continuous
+      if (abs(da) > epsilon) ea = da > 0 ? -epsilon : epsilon;
+      if (abs(db) > epsilon) eb = db > 0 ? -epsilon : epsilon;
+      var pa = f(a + ea, b),
         pb = f(a, b + eb),
         dxa = (pa[0] - p[0]) / ea,
         dya = (pa[1] - p[1]) / ea,
