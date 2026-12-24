@@ -58,8 +58,8 @@ export function solve2d(f, MAX_ITERATIONS, eps) {
         dyb = (pb[1] - p[1]) / eb,
         // determinant
         D = dyb * dxa - dya * dxb,
-        // a fraction t of the newton step — or of a half-step for small D
-        l = (abs(D) < 0.5 ? 0.5 : 1) * t / D;
+        // a fraction t of the newton step
+        l = t / D;
       if (!D) break; // f is singular here
       da = (ty * dxb - tx * dyb) * l;
       db = (tx * dya - ty * dxa) * l;
