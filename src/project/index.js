@@ -118,9 +118,8 @@ var sinkPolygon = {
     });
 
     holes.forEach(function(hole) {
-      var point = hole[0];
       polygons.some(function(polygon) {
-        if (contains(polygon[0], point)) {
+        if (contains(polygon[0], hole)) {
           polygon.push(hole);
           return true;
         }
