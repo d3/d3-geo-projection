@@ -215,6 +215,14 @@ it("stitch(MultiPolygon) keeps the holes with the polygons that it joins", () =>
   ]}).coordinates.map((polygon) => polygon.length), [2]);
 });
 
+it("stitch(Polygon) does not cut a ring where nothing lies on the other side of the antimeridian", () => {
+  // a bay that opens on the antimeridian is not a hole
+  assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [[[170, 10], [180, 10], [180, 5], [175, 0], [180, -5], [180, -10], [170, -10], [170, 10]]]}), {type: "Polygon", coordinates: [[[-180, -10], [170, -10], [170, 10], [-180, 10], [-180, 5], [175, 0], [-180, -5], [-180, -10]]]});
+  assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [[[180, 10], [170, 11], [170, 19], [180, 20], [180, 19], [179, 15], [180, 11], [180, 10]]]}), {type: "Polygon", coordinates: [[[-180, 10], [170, 11], [170, 19], [-180, 20], [-180, 19], [179, 15], [-180, 11], [-180, 10]]]});
+  // two pieces that share a part of their sides
+  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [[[[170, 10], [170, 20], [180, 20], [180, 10], [170, 10]]], [[[-180, 15], [-180, 25], [-170, 25], [-170, 15], [-180, 15]]]]}), {type: "MultiPolygon", coordinates: [[[[-180, 10], [170, 10], [170, 20], [-180, 20], [-180, 25], [-170, 25], [-170, 15], [-180, 15], [-180, 10]]]]});
+});
+
 ["fiji", "antarctica", "russia"].forEach(function(name) {
   it("stitch(" + name + ")", async () => {
     const unstitched = JSON.parse(await readFile(`./test/data/unstitched-${name}.json`));

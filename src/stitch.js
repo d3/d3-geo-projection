@@ -109,19 +109,24 @@ function extractFragments(rings, polygon, fragments) {
   }
 }
 
-// The polygon that collects the rings of the specified polygon.
-function target(polygon) {
-  while (polygon.target) polygon = polygon.target;
-  return polygon;
+// The array that holds the elements of the specified array, once joined.
+function target(array) {
+  while (array.target) array = array.target;
+  return array;
 }
 
-// When two fragments join, the rings of their polygons bound the same polygon.
+// Moves the elements of b to the end of a. When two fragments join, the rings of
+// their polygons bound the same polygon, and their points make one ring.
 function join(a, b) {
   if ((a = target(a)) !== (b = target(b))) {
-    b.splice(0).forEach(function(ring) { a.push(ring); });
+    b.splice(0).forEach(function(d) { a.push(d); });
     b.target = a;
   }
   return a;
+}
+
+function byLatitude(a, b) {
+  return b[0] - a[0];
 }
 
 // Now stitch the fragments back together into rings.
@@ -135,7 +140,11 @@ function stitchFragments(fragments) {
       start,
       startFragment,
       end,
-      endFragment;
+      endFragment,
+      starts = [],
+      ends = [],
+      polygon,
+      ring;
 
   // For each fragment…
   for (i = 0; i < n; ++i) {
@@ -194,10 +203,22 @@ function stitchFragments(fragments) {
         fragments[endFragment.index] = null;
         fragments.push(fragmentByStart[fragment.ring[0]] = fragmentByEnd[fragment.ring[fragment.ring.length - 1]] = fragment);
       } else {
-        fragment.ring.push(fragment.ring[0]); // close ring
-        target(fragment.polygon).push(fragment.ring);
+        starts.push([start[1], fragment]);
+        ends.push([end[1], fragment]);
       }
     }
+  }
+
+  // The fragments that are left end on edges of the polygon that run along the antimeridian
+  // and are not cuts. These edges do not overlap: from north to south, the nth end of a
+  // fragment joins the nth start of a fragment.
+  starts.sort(byLatitude), ends.sort(byLatitude);
+  for (i = 0; i < ends.length; ++i) {
+    fragment = ends[i][1], startFragment = starts[i][1];
+    polygon = join(fragment.polygon, startFragment.polygon), ring = target(fragment.ring);
+    if (ends[i][0] === starts[i][0]) ring.pop(); // drop the shared coordinate
+    if (ring !== startFragment.ring) join(ring, startFragment.ring);
+    else ring.push(ring[0]), polygon.push(ring); // close ring
   }
 }
 
