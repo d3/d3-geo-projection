@@ -9,16 +9,6 @@ function nonempty(coordinates) {
   return coordinates.length > 0;
 }
 
-// Whether a ring turns clockwise around the centre of the map, [0, 0]. The sum of the angles is a
-// multiple of 2π: −2π for the frame of the map, clockwise, and 0 for a ring of zero area.
-function clockwise(ring) {
-  for (var sum = 0, i = 0, n = ring.length, p = ring[n - 1], q; i < n; ++i, p = q) {
-    q = ring[i];
-    sum += Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]);
-  }
-  return sum < -Math.PI;
-}
-
 function quantize(x) {
   return Math.floor(x * epsilonInverse) / epsilonInverse;
 }
@@ -45,11 +35,19 @@ function clampPoints(points) {
   return points.map(clampPoint);
 }
 
+// Whether a ring covers the sphere: it runs only along the antimeridian and the poles, clockwise
+// around the centre of the map, [0, 0]. The sum of the angles is a multiple of 2π: −2π for the
+// frame of the map, clockwise, and 0 for a ring of zero area.
+function sphere(ring) {
+  for (var sum = 0, i = 0, n = ring.length, p = ring[n - 1], q; i < n; ++i, p = q) {
+    if (!boundary(q = ring[i])) return false;
+    sum += Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]);
+  }
+  return sum < -Math.PI;
+}
+
 // For each ring, detect where it crosses the antimeridian or pole.
-// Returns true if a ring runs only along the antimeridian and the poles,
-// clockwise around the map: it covers the sphere.
 function extractFragments(rings, polygon, fragments) {
-  var sphere = false;
   for (var j = 0, m = rings.length; j < m; ++j) {
     var ring = rings[j].slice();
 
@@ -99,10 +97,7 @@ function extractFragments(rings, polygon, fragments) {
 
         // If the remainder of the ring is an antimeridian fragment,
         // move on to the next ring.
-        if (k >= n) {
-          if (!i && clockwise(rings[j])) sphere = true;
-          break;
-        }
+        if (k >= n) break;
 
         // Otherwise, add the remaining ring fragment and continue.
         fragments.push({index: -1, polygon: polygon, ring: ring = ring.slice(k - 1)});
@@ -112,7 +107,6 @@ function extractFragments(rings, polygon, fragments) {
       }
     }
   }
-  return sphere;
 }
 
 // The polygon that collects the rings of the specified polygon.
@@ -124,8 +118,7 @@ function target(polygon) {
 // When two fragments join, the rings of their polygons bound the same polygon.
 function join(a, b) {
   if ((a = target(a)) !== (b = target(b))) {
-    for (var i = 0; i < b.length; ++i) a.push(b[i]);
-    b.length = 0;
+    b.splice(0).forEach(function(ring) { a.push(ring); });
     b.target = a;
   }
   return a;
@@ -225,17 +218,20 @@ function stitchGeometry(input) {
     case "MultiPoint": case "LineString": output = {type: input.type, coordinates: clampPoints(input.coordinates)}; break;
     case "MultiLineString": output = {type: "MultiLineString", coordinates: input.coordinates.map(clampPoints)}; break;
     case "Polygon": {
-      var polygon = [], sphere = extractFragments(input.coordinates, polygon, fragments = []);
+      var polygon = [];
+      extractFragments(input.coordinates, polygon, fragments = []);
       stitchFragments(fragments);
-      output = sphere && !polygon.length ? {type: "Sphere"} : {type: "Polygon", coordinates: polygon};
+      output = {type: "Polygon", coordinates: polygon};
+      if (!polygon.length && input.coordinates.some(sphere)) output = {type: "Sphere"};
       break;
     }
     case "MultiPolygon": {
       fragments = [], i = -1, n = input.coordinates.length;
-      var polygons = new Array(n), spheres = [];
-      while (++i < n) if (extractFragments(input.coordinates[i], polygons[i] = [], fragments)) spheres.push(polygons[i]);
+      var polygons = new Array(n);
+      while (++i < n) extractFragments(input.coordinates[i], polygons[i] = [], fragments);
       stitchFragments(fragments);
-      output = !spheres.every(nonempty) ? {type: "Sphere"} : {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
+      output = {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
+      while (i--) if (!target(polygons[i]).length && input.coordinates[i].some(sphere)) output = {type: "Sphere"};
       break;
     }
     default: return input;

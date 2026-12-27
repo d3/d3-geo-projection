@@ -174,17 +174,17 @@ it("stitch(Polygon) with a hole across the antimeridian and cut along the antime
   });
 });
 
-it("stitch(MultiPolygon) joins rings that start on the antimeridian", () => {
+it("stitch(MultiPolygon) joins rings that start on the antimeridian, at a latitude that is not a multiple of epsilon", () => {
   assert.deepStrictEqual(geoStitch({
     type: "MultiPolygon",
     coordinates: [
-      [[[180, 10], [170, 10], [170, 20], [180, 20], [180, 10]]],
-      [[[-180, 20], [-170, 20], [-170, 10], [-180, 10], [-180, 20]]]
+      [[[180, 10.123456], [170, 10], [170, 20], [180, 19.654321], [180, 10.123456]]],
+      [[[-180, 19.654321], [-170, 20], [-170, 10], [-180, 10.123456], [-180, 19.654321]]]
     ]
   }), {
     type: "MultiPolygon",
     coordinates: [
-      [[[-180, 20], [-170, 20], [-170, 10], [-180, 10], [170, 10], [170, 20], [-180, 20]]]
+      [[[-180, 19.6543], [-170, 20], [-170, 10], [-180, 10.1234], [170, 10], [170, 20], [-180, 19.6543]]]
     ]
   });
 });
@@ -215,13 +215,6 @@ it("stitch(MultiPolygon) keeps the holes with the polygons that it joins", () =>
   ]}).coordinates.map((polygon) => polygon.length), [2]);
 });
 
-it("stitch(MultiPolygon) joins rings that start on the antimeridian at a latitude that is not a multiple of epsilon", () => {
-  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [
-    [[[180, 10.123456], [170, 10.123456], [170, 19.654321], [180, 19.654321], [180, 10.123456]]],
-    [[[-180, 19.654321], [-170, 19.654321], [-170, 10.123456], [-180, 10.123456], [-180, 19.654321]]]
-  ]}).coordinates.map((polygon) => polygon.length), [1]);
-});
-
 ["fiji", "antarctica", "russia"].forEach(function(name) {
   it("stitch(" + name + ")", async () => {
     const unstitched = JSON.parse(await readFile(`./test/data/unstitched-${name}.json`));
@@ -232,26 +225,10 @@ it("stitch(MultiPolygon) joins rings that start on the antimeridian at a latitud
   });
 });
 
-it("stitch(Whole Earth Polygon) yields the Sphere", () => {
-  assert.deepStrictEqual(geoStitch({
-    type: "Polygon",
-    coordinates: [
-      [[0, -90], [-180, 0], [0, 90], [180, 0], [0, -90]]
-    ]
-  }), {
-    type: "Sphere"
-  });
-});
-
-it("stitch(Whole Earth MultiPolygon) yields the Sphere", () => {
-  assert.deepStrictEqual(geoStitch({
-    type: "MultiPolygon",
-    coordinates: [[
-      [[0, -90], [-180, 0], [0, 90], [180, 0], [0, -90]]
-    ]]
-  }), {
-    type: "Sphere"
-  });
+it("stitch(Whole Earth Polygon or MultiPolygon) yields the Sphere", () => {
+  const ring = [[0, -90], [-180, 0], [0, 90], [180, 0], [0, -90]];
+  assert.deepStrictEqual(geoStitch({type: "Polygon", coordinates: [ring]}), {type: "Sphere"});
+  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [[ring]]}), {type: "Sphere"});
 });
 
 // The frame of the map, clockwise as d3’s exterior rings.
