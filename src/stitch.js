@@ -9,10 +9,6 @@ function nonempty(coordinates) {
   return coordinates.length > 0;
 }
 
-function empty(coordinates) {
-  return !coordinates.length;
-}
-
 // Whether a ring turns clockwise around the centre of the map, [0, 0]. The sum of the angles is a
 // multiple of 2π: −2π for the frame of the map, clockwise, and 0 for a ring of zero area.
 function clockwise(ring) {
@@ -49,8 +45,9 @@ function clampPoints(points) {
   return points.map(clampPoint);
 }
 
-// For each ring, detect where it crosses the antimeridian or pole. Returns true if a ring runs
-// only along the antimeridian and the poles, clockwise around the map: it covers the sphere.
+// For each ring, detect where it crosses the antimeridian or pole.
+// Returns true if a ring runs only along the antimeridian and the poles,
+// clockwise around the map: it covers the sphere.
 function extractFragments(rings, polygon, fragments) {
   var sphere = false;
   for (var j = 0, m = rings.length; j < m; ++j) {
@@ -67,15 +64,19 @@ function extractFragments(rings, polygon, fragments) {
 
     for (var i = 0, n = ring.length; i < n; ++i) {
       var point = ring[i],
+          x = point[0],
           y = point[1];
 
       // If this is an antimeridian or polar point…
-      if (boundary(point)) {
+      if (x <= x0e || x >= x1e || y <= y0e || y >= y1e) {
         ring[i] = clampPoint(point);
 
         // Advance through any antimeridian or polar points…
         for (var k = i + 1; k < n; ++k) {
-          if (!boundary(ring[k])) break;
+          var pointk = ring[k],
+              xk = pointk[0],
+              yk = pointk[1];
+          if (xk > x0e && xk < x1e && yk > y0e && yk < y1e) break;
         }
 
         // If this was just a single antimeridian or polar point,
@@ -226,7 +227,7 @@ function stitchGeometry(input) {
     case "Polygon": {
       var polygon = [], sphere = extractFragments(input.coordinates, polygon, fragments = []);
       stitchFragments(fragments);
-      output = sphere && empty(polygon) ? {type: "Sphere"} : {type: "Polygon", coordinates: polygon};
+      output = sphere && !polygon.length ? {type: "Sphere"} : {type: "Polygon", coordinates: polygon};
       break;
     }
     case "MultiPolygon": {
@@ -234,7 +235,7 @@ function stitchGeometry(input) {
       var polygons = new Array(n), spheres = [];
       while (++i < n) if (extractFragments(input.coordinates[i], polygons[i] = [], fragments)) spheres.push(polygons[i]);
       stitchFragments(fragments);
-      output = spheres.some(empty) ? {type: "Sphere"} : {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
+      output = !spheres.every(nonempty) ? {type: "Sphere"} : {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
       break;
     }
     default: return input;
