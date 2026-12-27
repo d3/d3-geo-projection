@@ -100,7 +100,7 @@ function extractFragments(rings, polygon, fragments) {
         // If the remainder of the ring is an antimeridian fragment,
         // move on to the next ring.
         if (k >= n) {
-          if (!i && clockwise(ring)) sphere = true;
+          if (!i && clockwise(rings[j])) sphere = true;
           break;
         }
 
