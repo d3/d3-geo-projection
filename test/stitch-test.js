@@ -167,9 +167,9 @@ it("stitch(Polygon) with a hole across the antimeridian and cut along the antime
   }), {
     type: "Polygon",
     coordinates: [
+      [[-180, 30], [150, 0], [-180, -30], [-150, 0], [-180, 30]], // hole, larger than either polar cap: it encloses the smallest area
       [[-180, 60], [-60, 60], [60, 60], [-180, 60]], // North pole
-      [[-180, -60], [60, -60], [-60, -60], [-180, -60]], // South pole
-      [[-180, 30], [150, 0], [-180, -30], [-150, 0], [-180, 30]] // hole
+      [[-180, -60], [60, -60], [-60, -60], [-180, -60]] // South pole
     ]
   });
 });
@@ -189,30 +189,33 @@ it("stitch(MultiPolygon) joins rings that start on the antimeridian, at a latitu
   });
 });
 
-it("stitch(MultiPolygon) keeps the holes with the polygons that it joins", () => {
+// The number of points of each ring: here, the exterior ring has more points than the holes.
+const ringLengths = (geometry) => geometry.coordinates.map((polygon) => polygon.map((ring) => ring.length));
+
+it("stitch(MultiPolygon) keeps the holes with the polygons that it joins, after the exterior ring", () => {
   const east = [[-180, 10], [-170, 10], [-170, -10], [-180, -10], [-180, 10]];
   // a hole on each side
-  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [
+  assert.deepStrictEqual(ringLengths(geoStitch({type: "MultiPolygon", coordinates: [
     [[[170, -10], [170, 10], [180, 10], [180, -10], [170, -10]], [[172, -2], [176, -2], [176, 2], [172, 2], [172, -2]]],
     [east, [[-176, -2], [-172, -2], [-172, 2], [-176, 2], [-176, -2]]]
-  ]}).coordinates.map((polygon) => polygon.length), [3]);
+  ]})), [[7, 5, 5]]);
   // a hole formed at the antimeridian
-  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [
+  assert.deepStrictEqual(ringLengths(geoStitch({type: "MultiPolygon", coordinates: [
     [[[180, 10], [180, 4], [176, 4], [176, -4], [180, -4], [180, -10], [170, -10], [170, 10], [180, 10]]],
     [east]
-  ]}).coordinates.map((polygon) => polygon.length), [2]);
+  ]})), [[7, 5]]);
   // an island in a hole formed at the antimeridian, whatever the order of the pieces
   const notched = [[[175, 5], [175, -5], [180, -5], [180, -10], [170, -10], [170, 10], [180, 10], [180, 5], [175, 5]]];
   const island = [[[176, 1], [178, 1], [178, -1], [176, -1], [176, 1]]];
   for (const coordinates of [[notched, [east], island], [[east], notched, island]]) {
-    assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates}).coordinates.map((polygon) => polygon.length), [2, 1]);
+    assert.deepStrictEqual(ringLengths(geoStitch({type: "MultiPolygon", coordinates})), [[7, 5], [5]]);
   }
   // three pieces, one with a hole
-  assert.deepStrictEqual(geoStitch({type: "MultiPolygon", coordinates: [
+  assert.deepStrictEqual(ringLengths(geoStitch({type: "MultiPolygon", coordinates: [
     notched,
     [[[-180, 10], [-170, 10], [-170, 5], [-180, 5], [-180, 10]]],
     [[[-180, -5], [-170, -5], [-170, -10], [-180, -10], [-180, -5]], [[-177, -6], [-177, -8], [-173, -8], [-173, -6], [-177, -6]]]
-  ]}).coordinates.map((polygon) => polygon.length), [2]);
+  ]})), [[13, 5]]);
 });
 
 it("stitch(Polygon) does not cut a ring where nothing lies on the other side of the antimeridian", () => {

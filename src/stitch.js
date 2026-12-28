@@ -1,3 +1,5 @@
+import {geoArea} from "d3-geo";
+
 var epsilon = 1e-4,
     epsilonInverse = 1e4,
     x0 = -180, x0e = x0 + epsilon,
@@ -129,6 +131,23 @@ function byLatitude(a, b) {
   return b[0] - a[0];
 }
 
+// Whether the specified polygon is cut: one of its rings runs along the antimeridian or a pole.
+function cut(rings) {
+  return rings.some(function(ring) {
+    return ring.some(function(p, i) { return i && boundary(p) && boundary(ring[i - 1]); });
+  });
+}
+
+// Moves the exterior ring of the specified polygon first. The exterior ring turns clockwise around
+// the polygon, and each hole counterclockwise, so that it encloses the rest of the sphere: the
+// exterior ring encloses the smallest area, unless a hole is larger than the outside of the exterior.
+function exteriorFirst(polygon) {
+  for (var i = 0, j = 0, area, min = Infinity; polygon.length > 1 && i < polygon.length; ++i) {
+    if ((area = geoArea({type: "Polygon", coordinates: [polygon[i]]})) < min) min = area, j = i;
+  }
+  if (j) polygon.unshift(polygon.splice(j, 1)[0]);
+}
+
 // Now stitch the fragments back together into rings.
 function stitchFragments(fragments) {
   var i, n = fragments.length;
@@ -244,6 +263,7 @@ function stitchGeometry(input) {
       stitchFragments(fragments);
       output = {type: "Polygon", coordinates: polygon};
       if (!polygon.length && input.coordinates.some(sphere)) output = {type: "Sphere"};
+      else if (cut(input.coordinates)) exteriorFirst(polygon);
       break;
     }
     case "MultiPolygon": {
@@ -252,7 +272,11 @@ function stitchGeometry(input) {
       while (++i < n) extractFragments(input.coordinates[i], polygons[i] = [], fragments);
       stitchFragments(fragments);
       output = {type: "MultiPolygon", coordinates: polygons.filter(nonempty)};
-      while (i--) if (!target(polygons[i]).length && input.coordinates[i].some(sphere)) output = {type: "Sphere"};
+      while (i--) {
+        polygon = target(polygons[i]);
+        if (!polygon.length && input.coordinates[i].some(sphere)) output = {type: "Sphere"};
+        else if (cut(input.coordinates[i])) exteriorFirst(polygon);
+      }
       break;
     }
     default: return input;
