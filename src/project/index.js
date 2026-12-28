@@ -108,28 +108,27 @@ var sinkPolygon = {
   },
   // The holes of a polygon go to its own exteriors; to the only one, if there is one.
   polygonEnd: function() {
-    var exteriors = [],
+    var i = polygons.length,
         holes = [];
 
     // https://github.com/d3/d3/issues/1558
     lines.forEach(function(ring) {
-      if (clockwise(ring)) exteriors.push([ring]);
+      if (clockwise(ring)) polygons.push([ring]);
       else holes.push(ring);
     });
 
-    var n = exteriors.length;
+    var n = polygons.length - i;
     holes.forEach(function(hole) {
       var point = hole[0];
-      exteriors.slice(0, n).some(function(polygon) {
+      polygons.slice(i).some(function(polygon) {
         if (n === 1 || contains(polygon[0], point)) {
           polygon.push(hole);
           return true;
         }
-      }) || exteriors.push([hole]);
+      }) || polygons.push([hole]);
     });
 
     lines = [];
-    polygons = polygons.concat(exteriors);
   },
   result: function() {
     var result = !polygons.length ? null
