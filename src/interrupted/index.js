@@ -65,13 +65,19 @@ function interpolateSphere(lobes) {
 }
 
 export default function(project, lobes, inverse) {
-  var sphere, bounds;
+  var sphere, bounds, origins = lobes.map(lobeOrigins);
+
+  // The abscissa of the central meridian of each lobe, at the lobe’s base and
+  // at the equator.
+  function lobeOrigins(lobe) {
+    return lobe.map(function(l) { return [project(l[1][0], l[0][1])[0], project(l[1][0], 0)[0]]; });
+  }
 
   function forward(lambda, phi) {
     var sign = phi < 0 ? -1 : +1, lobe = lobes[+(phi < 0)];
     for (var i = 0, n = lobe.length - 1; i < n && lambda > lobe[i][2][0]; ++i);
     var p = project(lambda - lobe[i][1][0], phi);
-    p[0] += project(lobe[i][1][0], sign * phi > sign * lobe[i][0][1] ? lobe[i][0][1] : phi)[0];
+    p[0] += sign * phi > sign * lobe[i][0][1] ? origins[+(phi < 0)][i][0] : project(lobe[i][1][0], phi)[0];
     return p;
   }
 
@@ -83,7 +89,7 @@ export default function(project, lobes, inverse) {
       for (var i = 0, n = bound.length; i < n; ++i) {
         var b = bound[i];
         if (b[0][0] <= x && x < b[1][0] && b[0][1] <= y && y < b[1][1]) {
-          var p = project.invert(x - project(lobe[i][1][0], 0)[0], y);
+          var p = project.invert(x - origins[+(y < 0)][i][1], y);
           p[0] += lobe[i][1][0];
           return pointEqual(forward(p[0], p[1]), [x, y]) ? p : null;
         }
@@ -125,6 +131,8 @@ export default function(project, lobes, inverse) {
         ];
       });
     });
+
+    origins = lobes.map(lobeOrigins);
 
     bounds = lobes.map(function(lobe) {
       return lobe.map(function(l) {
