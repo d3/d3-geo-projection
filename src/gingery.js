@@ -1,5 +1,6 @@
 import {geoAzimuthalEquidistantRaw as azimuthalEquidistantRaw, geoProjectionMutator as projectionMutator} from "d3-geo";
 import {abs, asin, atan2, cos, degrees, epsilon, epsilon2, halfPi, pi, radians, round, sin, sqrt} from "./math.js";
+import sphereStream from "./sphereStream.js";
 
 export function gingeryRaw(rho, n) {
   var k = 2 * pi / n,
@@ -106,7 +107,6 @@ export default function() {
       sRho = sin(rho),
       m = projectionMutator(gingeryRaw),
       p = m(rho, n),
-      stream_ = p.stream,
       epsilon = 1e-2,
       cr = -cos(epsilon * radians),
       sr = sin(epsilon * radians);
@@ -123,21 +123,14 @@ export default function() {
     return m(rho, n = +_);
   };
 
-  p.stream = function(stream) {
-    var rotate = p.rotate(),
-        rotateStream = stream_(stream),
-        sphereStream = (p.rotate([0, 0]), stream_(stream));
-    p.rotate(rotate);
-    rotateStream.sphere = function() {
-      sphereStream.polygonStart(), sphereStream.lineStart();
-      for (var i = 0, delta = 2 * pi / n, phi = 0; i < n; ++i, phi -= delta) {
-        sphereStream.point(atan2(sr * cos(phi), cr) * degrees, asin(sr * sin(phi)) * degrees);
-        sphereStream.point(atan2(sRho * cos(phi - delta / 2), cRho) * degrees, asin(sRho * sin(phi - delta / 2)) * degrees);
-      }
-      sphereStream.lineEnd(), sphereStream.polygonEnd();
-    };
-    return rotateStream;
-  };
+  sphereStream(p, function(stream) {
+    stream.polygonStart(), stream.lineStart();
+    for (var i = 0, delta = 2 * pi / n, phi = 0; i < n; ++i, phi -= delta) {
+      stream.point(atan2(sr * cos(phi), cr) * degrees, asin(sr * sin(phi)) * degrees);
+      stream.point(atan2(sRho * cos(phi - delta / 2), cRho) * degrees, asin(sRho * sin(phi - delta / 2)) * degrees);
+    }
+    stream.lineEnd(), stream.polygonEnd();
+  });
 
   return p
       .rotate([90, -40])
