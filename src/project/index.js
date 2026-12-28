@@ -61,7 +61,7 @@ function projectGeometry(o, stream) {
 
 var points = [],
     lines = [],
-    polygons = [];
+    multipolygon = [];
 
 var sinkPoint = {
   point: function(x, y) {
@@ -108,7 +108,7 @@ var sinkPolygon = {
   },
   // The holes of a polygon go to its own exteriors.
   polygonEnd: function() {
-    var i = polygons.length,
+    var polygons = [],
         holes = [];
 
     // https://github.com/d3/d3/issues/1558
@@ -120,7 +120,7 @@ var sinkPolygon = {
     holes.forEach(function(hole) {
       // The middle of an edge: a vertex of the hole can lie on its exterior.
       var point = [(hole[0][0] + hole[1][0]) / 2, (hole[0][1] + hole[1][1]) / 2];
-      polygons.slice(i).some(function(polygon) {
+      polygons.some(function(polygon) {
         if (contains(polygon[0], point)) {
           polygon.push(hole);
           return true;
@@ -129,12 +129,13 @@ var sinkPolygon = {
     });
 
     lines = [];
+    polygons.forEach(function(polygon) { multipolygon.push(polygon); });
   },
   result: function() {
-    var result = !polygons.length ? null
+    var polygons = multipolygon;
+    multipolygon = [];
+    return !polygons.length ? null
         : polygons.length > 1 ? {type: "MultiPolygon", coordinates: polygons}
         : {type: "Polygon", coordinates: polygons[0]};
-    polygons = [];
-    return result;
   }
 };
