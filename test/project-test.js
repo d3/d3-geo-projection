@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import {geoEquirectangular, geoIdentity} from "d3-geo";
+import {geoEquirectangular, geoIdentity, geoOrthographic} from "d3-geo";
 import {it} from "vitest";
 import {geoProject, geoRobinson} from "d3-geo-projection";
 
@@ -47,4 +47,13 @@ it("geoProject keeps the hole of an island in the lake of another polygon", () =
     [square(3, 3, 7, 7), reverse(square(4, 4, 6, 6))]
   ]};
   assert.deepStrictEqual(geoProject(polygons, geoIdentity()), polygons);
+});
+
+// The horizon cuts the polygon in a large piece and a strip along the horizon, less than a pixel wide, that winds as a hole.
+it("geoProject keeps as polygons the pieces of a polygon cut by the horizon", () => {
+  const strip = Array.from({length: 31}, (_, i) => [89.5, i - 40]);
+  const polygon = {type: "Polygon", coordinates: [[[60, 20], [60, 25], [110, 25], [110, -40], ...strip, [100, -10], [100, 20], [60, 20]]]};
+  const projected = geoProject(polygon, geoOrthographic());
+  assert.strictEqual(projected.type, "MultiPolygon");
+  assert.deepStrictEqual(projected.coordinates.map((polygon) => polygon.length), [1, 1]);
 });

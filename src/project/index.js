@@ -106,7 +106,7 @@ var sinkPolygon = {
       lines.push(points), points = [];
     }
   },
-  // The holes of a polygon go to its own exteriors; to the only one, if there is one.
+  // The holes of a polygon go to its own exteriors.
   polygonEnd: function() {
     var i = polygons.length,
         holes = [];
@@ -117,12 +117,11 @@ var sinkPolygon = {
       else holes.push(ring);
     });
 
-    var n = polygons.length - i;
     holes.forEach(function(hole) {
       // The middle of an edge: a vertex of the hole can lie on its exterior.
       var point = [(hole[0][0] + hole[1][0]) / 2, (hole[0][1] + hole[1][1]) / 2];
       polygons.slice(i).some(function(polygon) {
-        if (n === 1 || contains(polygon[0], point)) {
+        if (contains(polygon[0], point)) {
           polygon.push(hole);
           return true;
         }
