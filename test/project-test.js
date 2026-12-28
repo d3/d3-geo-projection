@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import {geoIdentity} from "d3-geo";
+import {geoEquirectangular, geoIdentity} from "d3-geo";
 import {it} from "vitest";
 import {geoProject, geoRobinson} from "d3-geo-projection";
 
@@ -32,6 +32,13 @@ it("geoProject keeps a hole that shares a point with its exterior", () => {
   const projected = geoProject(polygon, geoRobinson());
   assert.strictEqual(projected.type, "Polygon");
   assert.strictEqual(projected.coordinates.length, 2);
+});
+
+it("geoProject keeps a hole that shares a point with its exterior when the antimeridian cuts the polygon", () => {
+  const exterior = [[160, -5], [160, 10], [-170, 10], [-170, 5], [165, 5], [170, 0], [165, -5], [160, -5]];
+  const hole = [[170, 0], [166, 1], [166, -1], [170, 0]];
+  const projected = geoProject({type: "Polygon", coordinates: [exterior, hole]}, geoEquirectangular());
+  assert.deepStrictEqual(projected.coordinates.map((polygon) => polygon.length).sort(), [1, 2]);
 });
 
 it("geoProject keeps the hole of an island in the lake of another polygon", () => {

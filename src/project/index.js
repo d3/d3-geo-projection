@@ -119,7 +119,8 @@ var sinkPolygon = {
 
     var n = polygons.length - i;
     holes.forEach(function(hole) {
-      var point = hole[0];
+      // The middle of an edge: a vertex of the hole can lie on its exterior.
+      var point = [(hole[0][0] + hole[1][0]) / 2, (hole[0][1] + hole[1][1]) / 2];
       polygons.slice(i).some(function(polygon) {
         if (n === 1 || contains(polygon[0], point)) {
           polygon.push(hole);
