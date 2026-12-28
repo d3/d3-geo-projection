@@ -60,7 +60,8 @@ function projectGeometry(o, stream) {
 }
 
 var points = [],
-    lines = [];
+    lines = [],
+    polygons = [];
 
 var sinkPoint = {
   point: function(x, y) {
@@ -105,32 +106,36 @@ var sinkPolygon = {
       lines.push(points), points = [];
     }
   },
-  polygonEnd: noop,
-  result: function() {
-    if (!lines.length) return null;
-    var polygons = [],
+  // The holes of a polygon go to its own exteriors; to the only one, if there is one.
+  polygonEnd: function() {
+    var exteriors = [],
         holes = [];
 
     // https://github.com/d3/d3/issues/1558
     lines.forEach(function(ring) {
-      if (clockwise(ring)) polygons.push([ring]);
+      if (clockwise(ring)) exteriors.push([ring]);
       else holes.push(ring);
     });
 
+    var n = exteriors.length;
     holes.forEach(function(hole) {
       var point = hole[0];
-      polygons.some(function(polygon) {
-        if (contains(polygon[0], point)) {
+      exteriors.slice(0, n).some(function(polygon) {
+        if (n === 1 || contains(polygon[0], point)) {
           polygon.push(hole);
           return true;
         }
-      }) || polygons.push([hole]);
+      }) || exteriors.push([hole]);
     });
 
     lines = [];
-
-    return !polygons.length ? null
+    polygons = polygons.concat(exteriors);
+  },
+  result: function() {
+    var result = !polygons.length ? null
         : polygons.length > 1 ? {type: "MultiPolygon", coordinates: polygons}
         : {type: "Polygon", coordinates: polygons[0]};
+    polygons = [];
+    return result;
   }
 };
