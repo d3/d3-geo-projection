@@ -160,3 +160,10 @@ it("geoGilbert(point) and geoGilbert.invert(point) follow the rotation, as geoGi
   projection.stream({point: (x, y) => point = [x, y]}).point(10, 30);
   assertProjectionEqual(projection, [10, 30], point);
 });
+
+it("geoWagner.invert returns the points beyond 90° of the center, with parallels above 90°", () => {
+  const projection = d3.geoWagner().parallels(120);
+  for (const point of [[170, 10], [-150, -40], [30, 20], [0, 80]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});

@@ -1,5 +1,5 @@
 import {geoProjectionMutator as projectionMutator} from "d3-geo";
-import {acos, asin, atan2, cos, degrees, epsilon, halfPi, max, min, pi, radians, sin, sqrt, tan} from "./math.js";
+import {acos, asin, atan2, cos, degrees, epsilon, halfPi, max, min, pi, radians, sin, sqrt} from "./math.js";
 
 function wagnerFormula(cx, cy, m1, m2, n) {
   function forward(lambda, phi) {
@@ -18,7 +18,7 @@ function wagnerFormula(cx, cy, m1, m2, n) {
         p = sqrt(t1 * t1 + t2 * t2),
         c = 2 * asin(p / 2);
     return [
-      atan2(x * tan(c), cx * p) / n,
+      atan2(x * sin(c), cx * p * cos(c)) / n,
       p && asin(y * sin(c) / (cy * m1 * p)) / m2
     ];
   };
