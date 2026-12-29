@@ -153,3 +153,10 @@ it("geoArmadillo.invert returns the points next to the antimeridian, at high lat
     assertProjectionEqual(projection, point, projection(point));
   }
 });
+
+it("geoGilbert(point) and geoGilbert.invert(point) follow the rotation, as geoGilbert.stream does", () => {
+  const projection = d3.geoGilbert().rotate([40, -20]);
+  let point;
+  projection.stream({point: (x, y) => point = [x, y]}).point(10, 30);
+  assertProjectionEqual(projection, [10, 30], point);
+});

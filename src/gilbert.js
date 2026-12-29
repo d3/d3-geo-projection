@@ -15,11 +15,13 @@ export default function(projectionType) {
       equirectangular = geoEquirectangular().scale(degrees).precision(0).clipAngle(null).translate([0, 0]); // antimeridian cutting
 
   function gilbert(point) {
-    return projection(gilbertForward(point));
+    point = equirectangular(point); // rotated, y down
+    return projection(gilbertForward([point[0], -point[1]]));
   }
 
   if (projection.invert) gilbert.invert = function(point) {
-    return gilbertInvert(projection.invert(point));
+    point = gilbertInvert(projection.invert(point));
+    return equirectangular.invert([point[0], -point[1]]);
   };
 
   gilbert.stream = function(stream) {
