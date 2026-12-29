@@ -132,3 +132,10 @@ it("geoBonne inverts points with a southern standard parallel", () => {
   const point = [30, -20];
   assertProjectionEqual(projection, point, projection(point));
 });
+
+it("geoHammerRetroazimuthal.invert returns the points of the back hemisphere, and those beyond 90° of the center", () => {
+  const projection = d3.geoHammerRetroazimuthal();
+  for (const point of [[120, 30], [60, -70], [-100, -30], [-150, 60]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
