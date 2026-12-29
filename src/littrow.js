@@ -1,5 +1,5 @@
 import {geoProjection as projection} from "d3-geo";
-import {acos, asin, cos, sign, sin, tan, sqrt, sqrt1_2} from "./math.js";
+import {acos, asin, cos, sign, sin, tan, sqrt} from "./math.js";
 
 export function littrowRaw(lambda, phi) {
   return [
@@ -13,9 +13,7 @@ littrowRaw.invert = function(x, y) {
       y2 = y * y,
       y2_1 = y2 + 1,
       x2_y2_1 = x2 + y2_1,
-      cosPhi = x
-          ? sqrt1_2 * sqrt((x2_y2_1 - sqrt(x2_y2_1 * x2_y2_1 - 4 * x2)) / x2)
-          : 1 / sqrt(y2_1);
+      cosPhi = sqrt(2 / (x2_y2_1 + sqrt(x2_y2_1 * x2_y2_1 - 4 * x2)));
   return [
     asin(x * cosPhi),
     sign(y) * acos(cosPhi)

@@ -126,3 +126,67 @@ for (const {factory, points} of [
     }
   });
 }
+
+it("geoBonne inverts points with a southern standard parallel", () => {
+  const projection = d3.geoBonne().parallel(-45).center([0, -20]);
+  const point = [30, -20];
+  assertProjectionEqual(projection, point, projection(point));
+});
+
+it("geoHammerRetroazimuthal.invert returns the points of the back hemisphere, and those beyond 90° of the center", () => {
+  const projection = d3.geoHammerRetroazimuthal();
+  for (const point of [[120, 30], [60, -70], [-100, -30], [-150, 60]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
+
+it("geoHill.invert returns the points whose angle to the central meridian, on the map, exceeds 90°", () => {
+  const projection = d3.geoHill().ratio(0);
+  for (const point of [[150, 60], [-120, 30], [170, -10], [30, 20]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
+
+it("geoArmadillo.invert returns the points next to the antimeridian, at high latitudes", () => {
+  const projection = d3.geoArmadillo();
+  for (const point of [[175, 85], [-175, 85], [178, 87], [-170, 83]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
+
+it("geoGilbert(point) and geoGilbert.invert(point) follow the rotation, as geoGilbert.stream does", () => {
+  const projection = d3.geoGilbert().rotate([40, -20]);
+  let point;
+  projection.stream({point: (x, y) => point = [x, y]}).point(10, 30);
+  assertProjectionEqual(projection, [10, 30], point);
+});
+
+it("geoWagner.invert returns the points beyond 90° of the center, with parallels above 90°", () => {
+  const projection = d3.geoWagner().parallels(120);
+  for (const point of [[170, 10], [-150, -40], [30, 20], [0, 80]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
+
+it("geoLagrange.invert returns the points beyond the circle of the poles, with a spacing above 0.5", () => {
+  const projection = d3.geoLagrange().spacing(0.75);
+  for (const point of [[170, 60], [-150, -45], [30, 20]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
+
+it("geoGinzburg4, 5, 6 and 9 invert the points next to the equator", () => {
+  for (const factory of [d3.geoGinzburg4, d3.geoGinzburg5, d3.geoGinzburg6, d3.geoGinzburg9]) {
+    const projection = factory();
+    for (const point of [[30, 1e-9], [120, 1e-7], [-90, -1e-6], [170, 1e-6]]) {
+      assertProjectionEqual(projection, point, projection(point));
+    }
+  }
+});
+
+it("geoGinzburg8.invert uses the latitude it returns to find the longitude", () => {
+  const projection = d3.geoGinzburg8();
+  for (const point of [[-180, -61], [150, 70], [-90, 40], [30, -20]]) {
+    assertProjectionEqual(projection, point, projection(point), 1e-6);
+  }
+});

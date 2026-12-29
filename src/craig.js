@@ -11,7 +11,7 @@ export function craigRaw(phi0) {
   forward.invert = tanPhi0 ? function(x, y) {
     if (x) y *= sin(x) / x;
     var cosLambda = cos(x);
-    return [x, 2 * atan2(sqrt(cosLambda * cosLambda + tanPhi0 * tanPhi0 - y * y) - cosLambda, tanPhi0 - y)];
+    return [x, 2 * atan2(tanPhi0 + y, cosLambda + sqrt(cosLambda * cosLambda + tanPhi0 * tanPhi0 - y * y))];
   } : function(x, y) {
     return [x, asin(x ? y * tan(x) / x : y)];
   };

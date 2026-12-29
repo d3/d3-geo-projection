@@ -33,7 +33,9 @@ export function hammerRetroazimuthalRaw(phi0) {
         c = rho * sinPhi0,
         d = sqrt(a * a + b * b - c * c),
         phi = atan2(a * c + b * d, b * c - a * d),
-        lambda = (rho > halfPi ? -1 : 1) * atan2(x * sinz, rho * cos(phi) * cosz + y * sin(phi) * sinz);
+        cosPhi = cos(phi),
+        e = rho * cosPhi * cosz + y * sin(phi) * sinz, // has the sign of cos(lambda)
+        lambda = (e * cosPhi < 0 ? -1 : 1) * atan2(x * sinz, e); // back hemisphere
     return rotate.invert(lambda, phi);
   };
 

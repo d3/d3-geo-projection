@@ -1,5 +1,5 @@
 import {geoProjection as projection} from "d3-geo";
-import {abs, acos, cos, epsilon, halfPi, sin, pi, sqrt, sqrt2} from "./math.js";
+import {abs, cos, epsilon, halfPi, min, sin, pi, sqrt, sqrt2} from "./math.js";
 
 var pi_sqrt2 = pi / sqrt2;
 
@@ -13,10 +13,8 @@ export function larriveeRaw(lambda, phi) {
 larriveeRaw.invert = function(x, y) {
   var x0 = abs(x),
       y0 = abs(y),
-      lambda = epsilon,
-      phi = halfPi;
-  if (y0 < pi_sqrt2) phi *= y0 / pi_sqrt2;
-  else lambda += 6 * acos(pi_sqrt2 / y0);
+      phi = halfPi * min(1 - epsilon, y0 / pi_sqrt2),
+      lambda = 2 * x0 / (1 + sqrt(cos(phi)));
   for (var i = 0; i < 25; i++) {
     var sinPhi = sin(phi),
         sqrtcosPhi = sqrt(cos(phi)),

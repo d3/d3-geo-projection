@@ -22,5 +22,6 @@ it("craig.parallel(parallel) sets the standard parallel", () => {
   assertProjectionEqual(craig, [   0,  30], [480.000000, 163.397459]);
   assertProjectionEqual(craig, [   0, -45], [480.000000, 330.700720]);
   assertProjectionEqual(craig, [   0,  45], [480.000000, 118.568686]);
+  assertProjectionEqual(craig, [   0,  75], [480.000000,  40.922972]);
   assertProjectionEqual(craig, [   1,   1], [482.617993, 247.373611]);
 });

@@ -19,7 +19,7 @@ ginzburg8Raw.invert = function(x, y) {
     phi -= delta = (phi * (1 + phi2 / 12) - y) / (1 + phi2 / 4);
   } while (abs(delta) > epsilon && --i > 0);
   i = 50;
-  x /= 1 -0.162388 * phi2;
+  x /= 1 - 0.162388 * phi * phi;
   do {
     var lambda4 = (lambda4 = lambda * lambda) * lambda4;
     lambda -= delta = (lambda * (0.87 - 0.000952426 * lambda4) - x) / (0.87 - 0.00476213 * lambda4);

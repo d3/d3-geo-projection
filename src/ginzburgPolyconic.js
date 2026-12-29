@@ -1,4 +1,4 @@
-import {abs, asin, cos, epsilon, pi, sin, sqrt} from "./math.js";
+import {abs, asin, cos, epsilon, halfPi, max, min, pi, sin, sqrt} from "./math.js";
 
 export default function(a, b, c, d, e, f, g, h) {
   if (arguments.length < 8) h = 0;
@@ -15,7 +15,7 @@ export default function(a, b, c, d, e, f, g, h) {
 
   forward.invert = function(x, y) {
     var lambda = pi * x / a,
-        phi = y,
+        phi = max(-halfPi, min(halfPi, y)),
         deltaLambda, deltaPhi, i = 50;
     do {
       var phi2 = phi * phi,
@@ -29,20 +29,22 @@ export default function(a, b, c, d, e, f, g, h) {
           alpha = lambda * dAlphadLambda,
           xB2 = xB * xB,
           dxBdPhi = (2 * b + phi2 * (4 * c + phi2 * 6 * d)) * phi,
-          dyBdPhi = e + phi2 * (3 * f + phi2 * 5 * g),
+          dyBdPhi = e + phi2 * (3 * (f - h) + phi2 * 5 * g),
           dpdPhi = 2 * (xB * dxBdPhi + yB * (dyBdPhi - 1)),
           dqdPhi = 2 * (dyBdPhi - 1),
           dmdPhi = (dpdPhi * q - p * dqdPhi) / (q * q),
           cosAlpha = cos(alpha),
           sinAlpha = sin(alpha),
+          sinAlpha_2 = sin(alpha / 2),
+          versinAlpha = 2 * sinAlpha_2 * sinAlpha_2, // 1 - cos(alpha), exact when alpha is small
           mcosAlpha = m * cosAlpha,
           msinAlpha = m * sinAlpha,
           dAlphadPhi = ((lambda / pi) * (1 / sqrt(1 - xB2 / m2)) * (dxBdPhi * m - xB * dmdPhi)) / m2,
           fx = msinAlpha - x,
-          fy = phi * (1 + phi2 * h) + m - mcosAlpha - y,
+          fy = phi * (1 + phi2 * h) + m * versinAlpha - y,
           deltaxDeltaPhi = dmdPhi * sinAlpha + mcosAlpha * dAlphadPhi,
           deltaxDeltaLambda = mcosAlpha * dAlphadLambda,
-          deltayDeltaPhi = 1 + dmdPhi - (dmdPhi * cosAlpha - msinAlpha * dAlphadPhi),
+          deltayDeltaPhi = 1 + 3 * phi2 * h + dmdPhi * versinAlpha + msinAlpha * dAlphadPhi,
           deltayDeltaLambda = msinAlpha * dAlphadLambda,
           denominator = deltaxDeltaPhi * deltayDeltaLambda - deltayDeltaPhi * deltaxDeltaLambda;
       if (!denominator) break;
