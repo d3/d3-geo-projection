@@ -42,6 +42,7 @@ var reader = read(program.args[0], options.newlineDelimited, transform).then(end
 
 reader.catch(error => {
   console.error(error.stack);
+  process.exitCode = 1;
 });
 
 writer.write("<?xml version=\"1.0\" encoding=\"utf-8\"?>" + EOL
