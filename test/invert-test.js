@@ -174,3 +174,12 @@ it("geoLagrange.invert returns the points beyond the circle of the poles, with a
     assertProjectionEqual(projection, point, projection(point));
   }
 });
+
+it("geoGinzburg4, 5, 6 and 9 invert the points next to the equator", () => {
+  for (const factory of [d3.geoGinzburg4, d3.geoGinzburg5, d3.geoGinzburg6, d3.geoGinzburg9]) {
+    const projection = factory();
+    for (const point of [[30, 1e-9], [120, 1e-7], [-90, -1e-6], [170, 1e-6]]) {
+      assertProjectionEqual(projection, point, projection(point));
+    }
+  }
+});
