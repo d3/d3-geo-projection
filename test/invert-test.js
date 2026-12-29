@@ -146,3 +146,10 @@ it("geoHill.invert returns the points whose angle to the central meridian, on th
     assertProjectionEqual(projection, point, projection(point));
   }
 });
+
+it("geoArmadillo.invert returns the points next to the antimeridian, at high latitudes", () => {
+  const projection = d3.geoArmadillo();
+  for (const point of [[175, 85], [-175, 85], [178, 87], [-170, 83]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
