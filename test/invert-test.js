@@ -183,3 +183,10 @@ it("geoGinzburg4, 5, 6 and 9 invert the points next to the equator", () => {
     }
   }
 });
+
+it("geoGinzburg8.invert uses the latitude it returns to find the longitude", () => {
+  const projection = d3.geoGinzburg8();
+  for (const point of [[-180, -61], [150, 70], [-90, 40], [30, -20]]) {
+    assertProjectionEqual(projection, point, projection(point), 1e-6);
+  }
+});
