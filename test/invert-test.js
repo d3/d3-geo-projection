@@ -167,3 +167,10 @@ it("geoWagner.invert returns the points beyond 90° of the center, with parallel
     assertProjectionEqual(projection, point, projection(point));
   }
 });
+
+it("geoLagrange.invert returns the points beyond the circle of the poles, with a spacing above 0.5", () => {
+  const projection = d3.geoLagrange().spacing(0.75);
+  for (const point of [[170, 60], [-150, -45], [30, 20]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
