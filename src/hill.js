@@ -43,7 +43,7 @@ export function hillRaw(K) {
         sinTheta = sin(theta),
         Bt_Bt1 = Bt + atan2(sinTheta, L - cosTheta);
     return [
-      asin(x / sqrt(rho2)) * pi / Bt_Bt1,
+      atan2(x, -y) * pi / Bt_Bt1,
       asin(1 - 2 * (theta - K2 * Bt - L * sinTheta + (1 + L2 - 2 * L * cosTheta) * Bt_Bt1) / B)
     ];
   };

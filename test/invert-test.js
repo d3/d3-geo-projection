@@ -139,3 +139,10 @@ it("geoHammerRetroazimuthal.invert returns the points of the back hemisphere, an
     assertProjectionEqual(projection, point, projection(point));
   }
 });
+
+it("geoHill.invert returns the points whose angle to the central meridian, on the map, exceeds 90°", () => {
+  const projection = d3.geoHill().ratio(0);
+  for (const point of [[150, 60], [-120, 30], [170, -10], [30, 20]]) {
+    assertProjectionEqual(projection, point, projection(point));
+  }
+});
