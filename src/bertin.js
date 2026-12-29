@@ -31,7 +31,12 @@ export function bertin1953Raw() {
     return r;
   }
   
-  forward.invert = solve2d(forward);
+  // start from the inverse of the Hammer projection, which forward modifies
+  var solver = solve2d(forward);
+  forward.invert = function(x, y) {
+    var p = hammer.invert(x, y);
+    return solver(x, y, p[0], p[1]);
+  };
   return forward;
 }
 
