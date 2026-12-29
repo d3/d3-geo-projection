@@ -1,10 +1,11 @@
 import parallel1 from "./parallel1.js";
-import {atan2, cos, sin, sqrt, tan} from "./math.js";
+import {atan2, cos, sign, sin, sqrt, tan} from "./math.js";
 import {sinusoidalRaw} from "./sinusoidal.js";
 
 export function bonneRaw(phi0) {
   if (!phi0) return sinusoidalRaw;
-  var cotPhi0 = 1 / tan(phi0);
+  var cotPhi0 = 1 / tan(phi0),
+      s = sign(phi0);
 
   function forward(lambda, phi) {
     var rho = cotPhi0 + phi0 - phi,
@@ -13,9 +14,9 @@ export function bonneRaw(phi0) {
   }
 
   forward.invert = function(x, y) {
-    var rho = sqrt(x * x + (y = cotPhi0 - y) * y),
+    var rho = s * sqrt(x * x + (y = cotPhi0 - y) * y),
         phi = cotPhi0 + phi0 - rho;
-    return [rho / cos(phi) * atan2(x, y), phi];
+    return [rho / cos(phi) * atan2(s * x, s * y), phi];
   };
 
   return forward;

@@ -126,3 +126,9 @@ for (const {factory, points} of [
     }
   });
 }
+
+it("geoBonne inverts points with a southern standard parallel", () => {
+  const projection = d3.geoBonne().parallel(-45).center([0, -20]);
+  const point = [30, -20];
+  assertProjectionEqual(projection, point, projection(point));
+});
